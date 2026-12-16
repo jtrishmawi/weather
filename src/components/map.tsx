@@ -1,10 +1,9 @@
 import { useLanguage } from "@/hooks/use-language";
-import { useTheme } from "@/hooks/use-theme";
 import { getAqiSeverity } from "@/lib/aqi";
 import { announce } from "@/lib/announcer";
 import { getWMOCode, getWMOImageUrl } from "@/lib/wmo-codes";
-import { fetchRadarLayers } from "@/services/rainviewer";
-import L from "leaflet";
+import { fetchRadarUrl } from "@/services/rainviewer";
+import L, { DivIcon } from "leaflet";
 import { LocateFixed } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -37,6 +36,20 @@ const ICON_PADDING = 12;
 // Extra left clearance so a panned-in icon lands beside the zoom control
 // (30px control + 10px margin + gap) instead of underneath it.
 const CONTROL_CLEARANCE = 52;
+
+// GIBS daily composites are only complete the day after acquisition — today's
+// frame is still partial — so always request yesterday's (UTC) date.
+const yesterdayUtc = () => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+const nasaTrueColorUrl = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${yesterdayUtc()}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
+
+// Point failed tile requests at a transparent pixel so gaps blend into the
+// map instead of rendering as broken-image squares.
+const TRANSPARENT_PIXEL =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 function setViewWithIconVisible(
   map: L.Map,
   coords: [number, number],
@@ -132,24 +145,14 @@ export const Map = ({
   windSpeed,
   usAqi,
 }: MapProps) => {
-  const { theme } = useTheme();
   const { t, locale, dir } = useLanguage();
-  const darkMode = theme === "dark";
-  const [customIcon, setCustomIcon] = useState<L.DivIcon | null>(null);
+  const [customIcon, setCustomIcon] = useState<DivIcon | null>(null);
   const [iconSize, setIconSize] = useState<[number, number] | null>(null);
   const [radarUrl, setRadarUrl] = useState<string | null>(null);
-  const [satelliteUrl, setSatelliteUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchRadarLayers().then(({ radarUrl, satelliteUrl }) => {
-      setRadarUrl(radarUrl);
-      setSatelliteUrl(satelliteUrl);
-    });
+    fetchRadarUrl().then(setRadarUrl);
   }, []);
-
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const nasaDate = yesterday.toISOString().split("T")[0];
 
   const { format: numberFormat } = new Intl.NumberFormat(locale, {
     maximumFractionDigits: 0,
@@ -216,7 +219,7 @@ export const Map = ({
 
       // Set icon with dynamic anchor (top-right)
       setCustomIcon(
-        new L.DivIcon({
+        new DivIcon({
           html,
           className: "",
           iconAnchor: [width, height],
@@ -261,12 +264,10 @@ export const Map = ({
           city={city}
         />
         <TileLayer
-          url={
-            darkMode
-              ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-              : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          }
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          subdomains="abcd"
+          maxZoom={19}
         />
         {/* Keyed by locale: Leaflet bakes overlay names into the control at
             creation, so a language switch must rebuild it. */}
@@ -281,31 +282,21 @@ export const Map = ({
                 maxNativeZoom={6}
                 opacity={0.55}
                 zIndex={1000}
+                errorTileUrl={TRANSPARENT_PIXEL}
               />
             </LayersControl.Overlay>
           )}
-          {satelliteUrl && (
-            <LayersControl.Overlay name={t("map.cloudIr")}>
-              <TileLayer
-                attribution="Satellite imagery &copy; RainViewer"
-                url={satelliteUrl}
-                tileSize={256}
-                maxZoom={9}
-                maxNativeZoom={6}
-                opacity={0.7}
-                zIndex={999}
-              />
-            </LayersControl.Overlay>
-          )}
-          <LayersControl.Overlay name={t("map.satTrueColor")}>
+          <LayersControl.Overlay checked name={t("map.satTrueColor")}>
             <TileLayer
-              attribution="Imagery courtesy NASA EOSDIS"
-              url={`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${nasaDate}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`}
+              attribution="Imagery: NASA GIBS / VIIRS NOAA-20"
+              url={nasaTrueColorUrl}
               tileSize={256}
               maxZoom={9}
               maxNativeZoom={9}
-              opacity={0.7}
+              opacity={1}
               zIndex={998}
+              noWrap={true}
+              errorTileUrl={TRANSPARENT_PIXEL}
             />
           </LayersControl.Overlay>
         </LayersControl>

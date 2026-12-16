@@ -162,7 +162,6 @@ export const en = {
   "map.recenter": "Recenter map on current location",
   "map.recentered": "Map recentered on {city}",
   "map.rainRadar": "Rain radar",
-  "map.cloudIr": "Cloud satellite (IR)",
   "map.satTrueColor": "Satellite (true color)",
   "map.humidity": "{value} humidity",
   "map.wind": "{value} wind",

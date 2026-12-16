@@ -161,7 +161,6 @@ export const fr: Messages = {
   "map.recenter": "Recentrer la carte sur la position actuelle",
   "map.recentered": "Carte recentrée sur {city}",
   "map.rainRadar": "Radar de pluie",
-  "map.cloudIr": "Satellite nuages (IR)",
   "map.satTrueColor": "Satellite (couleurs réelles)",
   "map.humidity": "{value} d'humidité",
   "map.wind": "{value} de vent",
