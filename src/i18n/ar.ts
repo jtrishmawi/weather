@@ -160,7 +160,6 @@ export const ar: Messages = {
   "map.recenter": "إعادة توسيط الخريطة على الموقع الحالي",
   "map.recentered": "أعيد توسيط الخريطة على {city}",
   "map.rainRadar": "رادار الأمطار",
-  "map.cloudIr": "سحب بالأقمار الصناعية (أشعة تحت حمراء)",
   "map.satTrueColor": "قمر صناعي (ألوان حقيقية)",
   "map.humidity": "رطوبة {value}",
   "map.wind": "رياح {value}",
