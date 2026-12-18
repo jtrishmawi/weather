@@ -24,6 +24,17 @@ export const fr: Messages = {
   "language.toggle": "Changer de langue",
   "language.changed": "La langue est maintenant le français",
 
+  "alerts.enable": "Activer les alertes météo",
+  "alerts.disable": "Désactiver les alertes météo",
+  "alerts.enabled": "Alertes météo activées",
+  "alerts.disabled": "Alertes météo désactivées",
+  "alerts.permissionDenied":
+    "Les notifications sont bloquées dans les réglages système",
+  "alerts.rain.title": "Pluie imminente",
+  "alerts.rain.body": "Pluie prévue vers {time} à {city} ({probability} % de probabilité)",
+  "alerts.clearing.title": "Éclaircies",
+  "alerts.clearing.body": "La pluie s'arrête vers {time} à {city}",
+
   "citySwitcher.changeCity": "Changer de ville, actuellement : ",
   "citySwitcher.cities": "Villes",
   "citySwitcher.manage": "Ajouter ou supprimer une ville…",

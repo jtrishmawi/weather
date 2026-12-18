@@ -1,3 +1,4 @@
+import { AlertsToggle } from "@/components/alerts-toggle";
 import { CitySwitcher, GeoStatus } from "@/components/city-switcher";
 import { CurrentCard } from "@/components/current-card";
 import { Forecast } from "@/components/forecast";
@@ -213,6 +214,7 @@ export const App = () => {
           >
             {t("app.reload")}
           </Button>
+          <AlertsToggle weather={weather} cityLabel={currentLabel} />
           <LanguageToggle />
           <ModeToggle />
         </div>
