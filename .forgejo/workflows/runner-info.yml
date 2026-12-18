@@ -8,7 +8,7 @@ on:
 
 jobs:
   info:
-    runs-on: ubuntu-latest
+    runs-on: docker
     steps:
       - name: Runner environment
         run: |
