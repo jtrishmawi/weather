@@ -1,5 +1,9 @@
 # Plan : application Android (Capacitor)
 
+> **Avancement** : phases 1 (coque + géoloc native), 2 (alertes locales) et
+> 3 (widget Glance + WorkManager) implémentées et testées sur émulateur.
+> Phase 4 (keystore, CI) restante.
+
 ## Objectif
 
 Transformer le site weather.keyof.dev en application Android, avec :
