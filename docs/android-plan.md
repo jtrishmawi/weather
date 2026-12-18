@@ -1,0 +1,115 @@
+# Plan : application Android (Capacitor)
+
+## Objectif
+
+Transformer le site weather.keyof.dev en application Android, avec :
+
+1. une app Capacitor reprenant l'intégralité de l'app React existante ;
+2. des notifications locales « pluie imminente » / « éclaircies » ;
+3. des widgets d'écran d'accueil (Android natif).
+
+Le site web (Docker/nginx sur Coolify) continue d'être servi depuis la même
+base de code, sans modification de déploiement.
+
+## Décisions actées
+
+- **Capacitor** plutôt qu'une réécriture Kotlin (une seule base de code pour le
+  site et l'app ; les widgets restent le seul morceau Kotlin, inévitable car
+  aucune techno web ne produit de widgets Android natifs) et plutôt qu'une PWA
+  (pas de widgets, push laborieux).
+- **Notifications 100 % locales** au départ (`@capacitor/local-notifications`),
+  sans serveur. Une variante « worker serveur + ntfy » reste possible plus tard
+  si on veut des alertes fiables sans ouvrir l'app.
+- Deno n'intervient pas : Capacitor consomme le `dist/` statique de Vite.
+
+## Contexte technique (état du code au moment du plan)
+
+- React 19 + TypeScript + Vite 8, Tailwind 4, shadcn/ui, Highcharts, Leaflet,
+  TanStack Query persisté en localStorage (superjson), i18n en/fr/ar avec RTL.
+- Aucune backend : APIs publiques sans clé — Open-Meteo (météo + qualité de
+  l'air, multi-villes), geocoding Open-Meteo, BigDataCloud (adresse inversée),
+  RainViewer / NASA GIBS (carte).
+- Géolocalisation déjà isolée dans `src/services/geolocation.ts`
+  (`fetchGeolocation`), facile à brancher sur un plugin natif.
+- Les données déjà fetchées (probabilités de précipitations horaires, codes WMO,
+  couverture nuageuse) suffisent aux règles d'alerte, sans appel réseau
+  supplémentaire.
+- Environnement local : Node 24, JDK 21, pnpm 10 — compatibles Capacitor 7.
+  Il manque Android Studio (+ SDK).
+
+## Phase 0 — Prérequis
+
+1. Installer Android Studio (embarque le SDK et le JDK approprié), définir
+   `ANDROID_HOME`.
+2. Travailler sur la branche `feat/android-capacitor` (déjà créée depuis main).
+
+## Phase 1 — Coque Capacitor
+
+- `pnpm add @capacitor/core @capacitor/android`, `pnpm add -D @capacitor/cli`.
+- `npx cap init Weather dev.keyof.weather --web-dir dist`.
+- `npx cap add android` : le dossier `android/` est commité dans le repo.
+- Géolocalisation native : `@capacitor/geolocation`, branché dans
+  `fetchGeolocation` quand `Capacitor.isNativePlatform()`, avec la gestion des
+  permissions runtime Android ; le web garde `navigator.geolocation`.
+- Icône et splash screen régénérées depuis `public/social-logo.webp`.
+- Permissions localisation dans `AndroidManifest.xml`, ajustements
+  status bar / safe area.
+- Boucle de dev : `pnpm build && npx cap sync android && npx cap run android`
+  (APK debug signé automatiquement).
+
+## Phase 2 — Notifications locales pluie / éclaircies
+
+- Plugin `@capacitor/local-notifications` : `requestPermissions`
+  (POST_NOTIFICATIONS sur Android 13+), `schedule` à date future,
+  `getPending`/`cancel` pour la déduplication.
+- Nouveau module `src/services/weather-alerts.ts` : moteur de règles sur les
+  données météo déjà en cache :
+  - **Pluie imminente** : probabilité de précipitations ≥ seuil (ex. 60 %) ou
+    pluie au-delà d'un seuil dans les ~6 heures prochaines.
+  - **Éclaircies** : code WMO actuel de pluie (51–67, 80–82, 95–99) qui cède
+    la place à un ciel dégagé (0–3) dans les heures suivantes.
+- Resynchronisation à chaque refetch : annulation des notifications obsolètes
+  puis reprogrammation.
+- UX : un toggle « Alertes météo » ; la permission système est demandée à
+  l'activation du toggle, jamais au lancement.
+- Note Android 12+ : sans la permission « alarmes exactes », le plugin retombe
+  sur des alarms inexactes — suffisant pour de la météo.
+
+## Phase 3 — Widget d'écran d'accueil (Kotlin / Glance)
+
+- Widget **Jetpack Glance** dans le projet `android/` (formats 2×2 et/ou 4×2)
+  avec **WorkManager** pour le rafraîchissement périodique (~30 min, aligné sur
+  le `refetchInterval` actuel).
+- Partage de données : l'app écrit la ville sélectionnée (lat/lon + nom) dans
+  les SharedPreferences via `@capacitor/preferences` ; le widget les lit côté
+  natif et interroge lui-même Open-Meteo (gratuit, sans clé). Le widget
+  fonctionne donc sans jamais ouvrir l'app.
+- Affichage : ville, température actuelle, icône (mapping WMO déjà présent dans
+  `src/lib/wmo-codes.ts`), minimales/maximales du jour, probabilité de pluie.
+
+## Phase 4 — Finitions (optionnel)
+
+- Keystore personnel pour des APK signés stables (mises à jour propres).
+- Éventuellement un job Forgejo Actions pour builder l'APK.
+- Plus tard, si besoin : `cap add ios` (le code est déjà prêt ; un Mac est
+  nécessaire pour builder).
+
+## Estimation
+
+~2 à 3 jours étalés, chaque phase étant livrable et testable séparément :
+
+| Phase | Charge |
+| --- | --- |
+| 1 — Coque Capacitor | ~ demi-journée |
+| 2 — Notifications locales | ~ 1 jour |
+| 3 — Widget Glance | ~ 1 jour |
+| 4 — Finitions | optionnel |
+
+## Points de vigilance
+
+- Licence Highcharts : usage personnel OK, à revoir si diffusion commerciale.
+- La permission notifications (Android 13+) doit être déclenchée par une
+  interaction utilisateur.
+- `vite-plugin-mkcert` et le dev server HTTPS restent propres au web ; l'app
+  consomme les assets buildés.
+- Le déploiement Coolify (Dockerfile) est inchangé par ce plan.
