@@ -1,0 +1,48 @@
+name: build-android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/android-capacitor]
+    paths:
+      - android/**
+      - src/**
+      - public/**
+      - package.json
+      - pnpm-lock.yaml
+      - capacitor.config.ts
+      - .forgejo/workflows/build-android.yml
+
+jobs:
+  apk:
+    runs-on: docker
+    # Image CI maison (ci/android-ci.Dockerfile) : Node 24, JDK 21, pnpm 10,
+    # Android SDK 37, caches pnpm/Gradle pré-chauffés.
+    # Build/push : depuis le PC ou m5-ai sous Tailscale, via la route LAN
+    # git.lab.keyof.dev (jamais git.keyof.dev : limite Cloudflare 100 Mo).
+    # Convention de tag : le commit du repo qui a produit l'image.
+    container: git.lab.keyof.dev/tarek/weather-android-ci:b004892
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web + sync Capacitor
+        run: pnpm android:sync
+
+      - name: Build debug APK
+        run: |
+          cd android
+          # gradlew peut arriver sans le bit exécutable (commité depuis Windows)
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --console=plain
+
+      - name: Upload APK artifact
+        # v4+ (protocole Artifacts-v2) est refusé par Forgejo (« not currently
+        # supported on GHES ») ; v3 est le protocole supporté par Forgejo.
+        uses: actions/upload-artifact@v3
+        with:
+          name: weather-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

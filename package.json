@@ -9,9 +9,17 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
+    "android:sync": "pnpm build && cap sync android",
+    "android:run": "pnpm build && cap sync android && cap run android",
+    "android:open": "cap open android",
     "knip": "knip"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/geolocation": "^9.0.1",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/preferences": "^9.0.2",
     "@gatsbylabs/vite-plugin-unused": "^1.0.2",
     "@radix-ui/react-dropdown-menu": "^2.2.1",
     "@radix-ui/react-scroll-area": "^1.4.0",
@@ -35,6 +43,7 @@
     "temporal-polyfill": "^1.0.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@eslint/compat": "^2.1.1",
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",

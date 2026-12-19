@@ -25,6 +25,16 @@ export const ar: Messages = {
   "language.toggle": "تغيير اللغة",
   "language.changed": "تم تغيير اللغة إلى العربية",
 
+  "alerts.enable": "تفعيل تنبيهات الطقس",
+  "alerts.disable": "إيقاف تنبيهات الطقس",
+  "alerts.enabled": "تم تفعيل تنبيهات الطقس",
+  "alerts.disabled": "تم إيقاف تنبيهات الطقس",
+  "alerts.permissionDenied": "الإشعارات محظورة في إعدادات النظام",
+  "alerts.rain.title": "مطر على وشك الوصول",
+  "alerts.rain.body": "مطر متوقع حوالي {time} في {city} (احتمال {probability}%)",
+  "alerts.clearing.title": "انقشاع في الأفق",
+  "alerts.clearing.body": "سينقشع المطر حوالي {time} في {city}",
+
   "citySwitcher.changeCity": "تغيير المدينة، حاليًا: ",
   "citySwitcher.cities": "المدن",
   "citySwitcher.manage": "إضافة مدينة أو إزالتها…",

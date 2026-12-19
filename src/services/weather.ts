@@ -47,6 +47,10 @@ const weatherVariables = {
     "wind_speed_10m",
     "precipitation_probability",
     "uv_index",
+    // Appended for the weather-alerts rules (rain / clearing detection);
+    // see src/lib/alert-rules.ts.
+    "weather_code",
+    "cloud_cover",
   ],
 };
 
@@ -114,6 +118,8 @@ const parseWeatherResponse = (response: WeatherApiResponse): WeatherObject => {
       windSpeed10m: hourly.variables(3)!.valuesArray()!,
       precipitationProbability: hourly.variables(4)!.valuesArray()!,
       uvIndex: hourly.variables(5)!.valuesArray()!,
+      weatherCode: hourly.variables(6)!.valuesArray()!,
+      cloudCover: hourly.variables(7)!.valuesArray()!,
     },
     latitude,
     longitude,

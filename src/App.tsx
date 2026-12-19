@@ -1,3 +1,4 @@
+import { AlertsToggle } from "@/components/alerts-toggle";
 import { CitySwitcher, GeoStatus } from "@/components/city-switcher";
 import { CurrentCard } from "@/components/current-card";
 import { Forecast } from "@/components/forecast";
@@ -20,6 +21,7 @@ import {
   getGeoErrorMessageKey,
   isPermissionDenied,
 } from "@/services/geolocation";
+import { syncWidgetCity } from "@/services/widget-bridge";
 import { useEffect, useMemo, useRef } from "react";
 
 export const App = () => {
@@ -99,6 +101,19 @@ export const App = () => {
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const wasLoaded = useRef(false);
+
+  // Native only (no-op on web): share the displayed city with the
+  // home-screen widget so it can refresh itself independently.
+  useEffect(() => {
+    if (!weather) return;
+    void syncWidgetCity({
+      name: activeCity ? activeCity.name : geoLabel,
+      latitude: weather.latitude,
+      longitude: weather.longitude,
+    }).catch(() => {
+      // Sharing is best-effort; the widget keeps its last city on failure.
+    });
+  }, [weather, activeCity, geoLabel]);
   useEffect(() => {
     if (!weather) {
       // Reset so the next loading-screen -> app transition (e.g. switching to
@@ -213,6 +228,7 @@ export const App = () => {
           >
             {t("app.reload")}
           </Button>
+          <AlertsToggle weather={weather} cityLabel={currentLabel} />
           <LanguageToggle />
           <ModeToggle />
         </div>

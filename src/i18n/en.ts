@@ -24,6 +24,16 @@ export const en = {
   "language.toggle": "Change language",
   "language.changed": "Language set to English",
 
+  "alerts.enable": "Enable weather alerts",
+  "alerts.disable": "Disable weather alerts",
+  "alerts.enabled": "Weather alerts enabled",
+  "alerts.disabled": "Weather alerts disabled",
+  "alerts.permissionDenied": "Notifications are blocked in your system settings",
+  "alerts.rain.title": "Rain on the way",
+  "alerts.rain.body": "Rain expected around {time} in {city} ({probability}% chance)",
+  "alerts.clearing.title": "Skies are clearing",
+  "alerts.clearing.body": "The rain is ending around {time} in {city}",
+
   "citySwitcher.changeCity": "Change city, currently: ",
   "citySwitcher.cities": "Cities",
   "citySwitcher.manage": "Add or remove city…",
