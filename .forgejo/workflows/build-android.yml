@@ -39,7 +39,9 @@ jobs:
           ./gradlew assembleDebug --no-daemon --console=plain
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        # v4+ (protocole Artifacts-v2) est refusé par Forgejo (« not currently
+        # supported on GHES ») ; v3 est le protocole supporté par Forgejo.
+        uses: actions/upload-artifact@v3
         with:
           name: weather-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
