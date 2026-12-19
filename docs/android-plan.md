@@ -1,8 +1,10 @@
 # Plan : application Android (Capacitor)
 
 > **Avancement** : phases 1 (coque + géoloc native), 2 (alertes locales) et
-> 3 (widget Glance + WorkManager) implémentées et testées sur émulateur.
-> Phase 4 (keystore, CI) restante.
+> 3 (widget Glance + WorkManager) implémentées et testées sur émulateur **et
+> sur téléphone physique**. Icônes / splash régénérées (`@capacitor/assets`).
+> Phase 4 : workflow CI Forgejo `build-android.yml` en place (build de l'APK
+> debug en artifact) ; keystore de release reporté.
 
 ## Objectif
 
@@ -93,8 +95,16 @@ base de code, sans modification de déploiement.
 
 ## Phase 4 — Finitions (optionnel)
 
-- Keystore personnel pour des APK signés stables (mises à jour propres).
-- Éventuellement un job Forgejo Actions pour builder l'APK.
+- **CI Forgejo Actions** (fait) : `.forgejo/workflows/build-android.yml`
+  build l'APK debug à chaque push sur `feat/android-capacitor` (runner label
+  `docker`, conteneur `node:24-bookworm`, JDK 17, SDK cmdline-tools +
+  `platforms;android-37.0`), et publie l'APK en artifact
+  `weather-debug-apk`. Points réglés en route : label du runner (`docker`,
+  pas `ubuntu-latest`), Node 24 (undici incompatible avec le Node 20 du
+  runner), licences SDK écrites via hachages (pas de `yes | sdkmanager`,
+  SIGPIPE 141 sous pipefail), nom exact du paquet `platforms;android-37.0`.
+- Keystore personnel pour des APK signés stables (mises à jour propres) —
+  **reporté** : à faire avant une éventuelle diffusion hors side-loading.
 - Plus tard, si besoin : `cap add ios` (le code est déjà prêt ; un Mac est
   nécessaire pour builder).
 
