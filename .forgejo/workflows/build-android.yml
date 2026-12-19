@@ -16,10 +16,12 @@ on:
 jobs:
   apk:
     runs-on: docker
-    # Image CI maison (ci/android-ci.Dockerfile, buildée sur server-1 et pushée
-    # dans le registry Forgejo) : Node 24, JDK 21, pnpm 10, Android SDK 37,
-    # caches pnpm/Gradle pré-chauffés.
-    container: git.keyof.dev/tarek/weather-android-ci:latest
+    # Image CI maison (ci/android-ci.Dockerfile) : Node 24, JDK 21, pnpm 10,
+    # Android SDK 37, caches pnpm/Gradle pré-chauffés.
+    # Build/push : depuis le PC ou m5-ai sous Tailscale, via la route LAN
+    # git.lab.keyof.dev (jamais git.keyof.dev : limite Cloudflare 100 Mo).
+    # Convention de tag : le commit du repo qui a produit l'image.
+    container: git.lab.keyof.dev/tarek/weather-android-ci:b004892
     steps:
       - uses: actions/checkout@v4
 
