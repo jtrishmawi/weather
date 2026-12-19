@@ -61,6 +61,8 @@ jobs:
         run: |
           export ANDROID_HOME=/opt/android-sdk
           cd android
+          # gradlew peut arriver sans le bit exécutable (commité depuis Windows)
+          chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --console=plain
 
       - name: Upload APK artifact
