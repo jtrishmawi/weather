@@ -2,8 +2,21 @@ name: build-android
 
 on:
   workflow_dispatch:
+  # PRs vers main (toute branche head) + post-merge sur main.
+  # Avant : branches: [feat/android-capacitor] — la branche a été supprimée
+  # après le merge de la PR #20, plus aucun push ne déclenchait le build.
+  pull_request:
+    branches: [main]
+    paths:
+      - android/**
+      - src/**
+      - public/**
+      - package.json
+      - pnpm-lock.yaml
+      - capacitor.config.ts
+      - .forgejo/workflows/build-android.yml
   push:
-    branches: [feat/android-capacitor]
+    branches: [main]
     paths:
       - android/**
       - src/**

@@ -3,11 +3,16 @@ package dev.keyof.weather.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.updateAll
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Receives the widget broadcasts: on placement (and framework updates) it
@@ -31,6 +36,24 @@ class WeatherWidgetReceiver : GlanceAppWidgetReceiver() {
             ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<WeatherWorker>().build(),
         )
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        // Glance's options-change path only recomposes the previous tree, so
+        // the layout would keep the size it was built for. A full update
+        // re-runs provideGlance, which re-reads the cell size (and the cached
+        // snapshot — no network here) and rebuilds the layout. updateAll is
+        // the non-experimental entry point; every instance re-lays out at its
+        // own size. (The receiver's own coroutineContext is @Experimental.)
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { WeatherWidget().updateAll(context) }
+        }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
