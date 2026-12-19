@@ -3,8 +3,9 @@
 > **Avancement** : phases 1 (coque + géoloc native), 2 (alertes locales) et
 > 3 (widget Glance + WorkManager) implémentées et testées sur émulateur **et
 > sur téléphone physique**. Icônes / splash régénérées (`@capacitor/assets`).
-> Phase 4 : workflow CI Forgejo `build-android.yml` en place (build de l'APK
-> debug en artifact) ; keystore de release reporté.
+> Phase 4 : workflow CI Forgejo `build-android.yml` **vert** — APK debug buildé
+> en ~2 min par run dans l'image CI maison (registre LAN), artifact
+> `weather-debug-apk` ; keystore de release reporté.
 
 ## Objectif
 
@@ -95,14 +96,20 @@ base de code, sans modification de déploiement.
 
 ## Phase 4 — Finitions (optionnel)
 
-- **CI Forgejo Actions** (fait) : `.forgejo/workflows/build-android.yml`
-  build l'APK debug à chaque push sur `feat/android-capacitor` (runner label
-  `docker`, conteneur `node:24-bookworm`, JDK 17, SDK cmdline-tools +
-  `platforms;android-37.0`), et publie l'APK en artifact
-  `weather-debug-apk`. Points réglés en route : label du runner (`docker`,
-  pas `ubuntu-latest`), Node 24 (undici incompatible avec le Node 20 du
-  runner), licences SDK écrites via hachages (pas de `yes | sdkmanager`,
-  SIGPIPE 141 sous pipefail), nom exact du paquet `platforms;android-37.0`.
+- **CI Forgejo Actions** (fait, **verte**) : `.forgejo/workflows/build-android.yml`
+  build l'APK debug à chaque push sur `feat/android-capacitor` et publie l'APK
+  en artifact `weather-debug-apk`. Le job tourne dans l'image CI maison
+  `git.lab.keyof.dev/tarek/weather-android-ci:<commit>` (`ci/android-ci.Dockerfile` :
+  Node 24, JDK 21 Temurin — toolchain Java 21 exigée par les modules de plugins
+  Capacitor 9 —, pnpm 10, Android SDK 37, caches pnpm/Gradle pré-chauffés ; build
+  Gradle ~50 s). Points réglés en route : label du runner (`docker`, pas
+  `ubuntu-latest`) ; l'image est buildée et poussée **depuis le PC ou m5-ai sous
+  Tailscale** via la route LAN `git.lab.keyof.dev` (jamais `git.keyof.dev`, dont
+  Cloudflare limite une requête à 100 Mo) avec un jeton portant le scope
+  `write:package` (un jeton git `write:repository` reçoit un 401 au push) ;
+  artifact en `upload-artifact@v3` (le protocole Artifacts-v2 de v4+ est refusé
+  par Forgejo) ; runner sur le G8 (`forgejo-runner`, dind) pullant le package
+  anonymement.
 - Keystore personnel pour des APK signés stables (mises à jour propres) —
   **reporté** : à faire avant une éventuelle diffusion hors side-loading.
 - Plus tard, si besoin : `cap add ios` (le code est déjà prêt ; un Mac est
