@@ -1,0 +1,14 @@
+# Contexte de build de l'image CI (ci/android-ci.Dockerfile) :
+# le Dockerfile ne copie que package.json, pnpm-lock.yaml et android/,
+# on exclut le lourd et le générable.
+.git
+.github
+.forgejo
+node_modules
+dist
+coverage
+docs
+android/app/build
+android/.gradle
+android/build
+*.apk
