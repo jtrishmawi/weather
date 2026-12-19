@@ -97,8 +97,10 @@ base de code, sans modification de déploiement.
 ## Phase 4 — Finitions (optionnel)
 
 - **CI Forgejo Actions** (fait, **verte**) : `.forgejo/workflows/build-android.yml`
-  build l'APK debug à chaque push sur `feat/android-capacitor` et publie l'APK
-  en artifact `weather-debug-apk`. Le job tourne dans l'image CI maison
+  build l'APK debug sur chaque PR vers `main` (`pull_request`) et après merge
+  (`push`), et publie l'APK en artifact `weather-debug-apk`. (Déclencheur
+  initial limité à `feat/android-capacitor`, supprimée après le merge de la
+  PR #20 — plus aucun push ne le déclenchait ; corrigé dans la PR #21.) Le job tourne dans l'image CI maison
   `git.lab.keyof.dev/tarek/weather-android-ci:<commit>` (`ci/android-ci.Dockerfile` :
   Node 24, JDK 21 Temurin — toolchain Java 21 exigée par les modules de plugins
   Capacitor 9 —, pnpm 10, Android SDK 37, caches pnpm/Gradle pré-chauffés ; build
