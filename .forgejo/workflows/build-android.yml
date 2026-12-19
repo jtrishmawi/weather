@@ -16,6 +16,9 @@ on:
 jobs:
   apk:
     runs-on: docker
+    # L'image par défaut du runner est node:20 ; undici (dépendance récente)
+    # exige un Node plus neuf — on aligne sur le Node de dev (24).
+    container: node:24-bookworm
     steps:
       - uses: actions/checkout@v4
 
