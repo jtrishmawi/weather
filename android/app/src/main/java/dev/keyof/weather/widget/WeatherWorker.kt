@@ -1,7 +1,11 @@
 package dev.keyof.weather.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
-import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.AppWidgetId
+import androidx.glance.state.GlanceState
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -15,7 +19,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Refreshes the home-screen widget: reads the city shared by the app, fetches
  * the current conditions from Open-Meteo (same public API as the web app, no
- * key needed) and caches the result for the widget to render.
+ * key needed) and stores the result in each widget instance's Glance state.
  *
  * Scheduled every [PERIOD_MINUTES] while at least one widget instance exists
  * (the receiver cancels it when the last one is removed).
@@ -29,8 +33,7 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
 
         val current = json.getJSONObject("current")
         val daily = json.getJSONObject("daily")
-        WidgetStorage.writeSnapshot(
-            applicationContext,
+        val snapshot =
             WidgetStorage.Snapshot(
                 cityName = city.name,
                 temperature = Math.round(current.getDouble("temperature_2m")).toInt(),
@@ -38,10 +41,44 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
                 tmax = Math.round(daily.getJSONArray("temperature_2m_max").getDouble(0)).toInt(),
                 tmin = Math.round(daily.getJSONArray("temperature_2m_min").getDouble(0)).toInt(),
                 updatedAt = System.currentTimeMillis(),
-            ),
-        )
-        WeatherWidget().updateAll(applicationContext)
+            )
+        refreshWidgetInstances(applicationContext, snapshot)
         return Result.success()
+    }
+
+    /**
+     * Stores the snapshot in every instance's Glance state and re-renders it.
+     *
+     * The write must go through [GlanceState] (the same ConfigManager the
+     * sessions use, so the cached per-id DataStore is shared) and the key
+     * must match the session's: Glance derives it from the app-widget id as
+     * "appWidget-<id>" (AppWidgetUtils.toSessionKey, internal — replicated
+     * here). Without the following update() call the running session would
+     * keep showing the state captured when it started: update() is what
+     * makes it reload.
+     *
+     * The ids are enumerated directly from AppWidgetManager instead of using
+     * Glance's updateAll(): with Glance 1.2.0 that resolves instances through
+     * a DataStore registry which is not reliably populated, so the refresh
+     * would silently be a no-op.
+     */
+    private suspend fun refreshWidgetInstances(
+        context: Context,
+        snapshot: WidgetStorage.Snapshot,
+    ) {
+        val manager = AppWidgetManager.getInstance(context)
+        val component = ComponentName(context, WeatherWidgetReceiver::class.java)
+        val json = snapshot.toJson()
+        manager.getAppWidgetIds(component).forEach { appWidgetId ->
+            GlanceState.updateValue(
+                context,
+                PreferencesGlanceStateDefinition,
+                "appWidget-$appWidgetId",
+            ) { prefs ->
+                prefs.toMutablePreferences().apply { this[WidgetStorage.KEY_SNAPSHOT] = json }
+            }
+            WeatherWidget().update(context, AppWidgetId(appWidgetId))
+        }
     }
 
     private fun fetchWeather(latitude: Double, longitude: Double): JSONObject? =

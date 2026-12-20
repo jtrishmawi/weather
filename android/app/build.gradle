@@ -8,6 +8,7 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def glanceVersion = rootProject.ext.glanceVersion
+def datastorePreferencesVersion = rootProject.ext.datastorePreferencesVersion
 def workVersion = rootProject.ext.workVersion
 
 android {
@@ -46,6 +47,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     // Home-screen widget: Glance renders it, WorkManager refreshes it.
     implementation "androidx.glance:glance-appwidget:$glanceVersion"
+    implementation "androidx.datastore:datastore-preferences:$datastorePreferencesVersion"
     implementation "androidx.work:work-runtime-ktx:$workVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"

@@ -117,6 +117,29 @@ base de code, sans modification de déploiement.
 - Plus tard, si besoin : `cap add ios` (le code est déjà prêt ; un Mac est
   nécessaire pour builder).
 
+## Phase 5 — Correctifs du widget (après retours terrain)
+
+Trois bugs constatés sur téléphone réel, corrigés dans la même PR :
+
+- **Redimensionnement mort** : en `SizeMode.Single` (défaut), le `resize()` de
+  Glance 1.2.0 sort en début de méthode et `update()` recompose l'arbre
+  capturé à la création de session. Corrigé par `SizeMode.Exact` + lecture de
+  `LocalAppWidgetOptions` dans le contenu composable (la session re-fournit ce
+  local à chaque resize ; fallback sur la taille lue à la création, les options
+  d'une session fraîche pouvant être vides). Le receiver n'a plus d'override
+  `onAppWidgetOptionsChanged` : la voie de base (goAsync + resize) suffit.
+- **Données figées** : `update()` sur une session existante recharge l'état
+  Glance persistant (`UpdateGlanceState` → `ConfigManager.getValue`), jamais
+  `provideGlance`. Le snapshot du worker vit donc désormais dans l'état Glance
+  de chaque instance (une clé `"appWidget-<id>"` par widget, JSON dans les
+  préférences DataStore par défaut) : le worker écrit via `GlanceState.updateValue`
+  (même ConfigManager/DataStore cacheé que les sessions) puis appelle
+  `update()`, qui fait recharger l'état et recomposer. L'ancien cache
+  SharedPreferences du widget est supprimé.
+- **Horloge + date** : affichées dans le widget quand la cellule est grande
+  (assez de place) — la détection jour/nuit d'un `TextClock` natif passant par
+  `AndroidRemoteViews` n'a pas de palette Glance, d'où du texte simple.
+
 ## Estimation
 
 ~2 à 3 jours étalés, chaque phase étant livrable et testable séparément :

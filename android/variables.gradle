@@ -15,5 +15,8 @@ ext {
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '15.1.0'
     glanceVersion = '1.2.0'
+    // Compile-time counterpart of the DataStore Glance pulls in at runtime;
+    // the worker writes the widget state through it.
+    datastorePreferencesVersion = '1.0.0'
     workVersion = '2.12.0'
 }

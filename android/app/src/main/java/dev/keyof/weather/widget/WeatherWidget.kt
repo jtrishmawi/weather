@@ -2,6 +2,7 @@ package dev.keyof.weather.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -13,9 +14,12 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
@@ -29,30 +33,50 @@ import androidx.glance.text.TextStyle
 import dev.keyof.weather.MainActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Home-screen widget: current temperature for the city shown in the app.
- * Renders the worker's cache (no network here) and opens the app on click.
+ * Renders the snapshot the worker stores in the widget's Glance state (no
+ * network here) and opens the app on click.
  *
- * The layout adapts to the cell size the launcher reports (read on every
- * render, so a resize re-lays the content out), and the text palette follows
- * day/night — black text on the dark home screen was unreadable before.
+ * The layout adapts to the cell size the launcher reports, and the text
+ * palette follows day/night — black text on the dark home screen was
+ * unreadable before.
  */
 class WeatherWidget : GlanceAppWidget() {
 
+    // Glance's default (Single) never re-renders on resize: resize() returns
+    // early, and update() recomposes the tree that was captured when the
+    // session started. Exact keeps the options-change path alive — the
+    // session re-provides LocalAppWidgetOptions on every resize, so the
+    // layout below re-runs with the new cell size.
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        // SharedPreferences and AppWidgetManager reads: keep them off the
-        // composition thread.
+        // The snapshot comes from the widget's Glance state, which the
+        // session loads before composing and reloads on every update() —
+        // nothing to read here. The launcher's cell size is read directly
+        // because the options handed to a freshly created session can be
+        // empty; later resizes arrive through LocalAppWidgetOptions.
         val appWidgetId = (id as? AppWidgetId)?.appWidgetId ?: 0
-        val (snapshot, size) =
-            withContext(Dispatchers.IO) {
-                WidgetStorage.readSnapshot(context) to readSize(context, appWidgetId)
-            }
-        provideContent { WeatherContent(snapshot, size) }
+        val initialSize = withContext(Dispatchers.IO) { readSize(context, appWidgetId) }
+        provideContent { WeatherContent(initialSize) }
     }
 
     @Composable
-    private fun WeatherContent(snapshot: WidgetStorage.Snapshot?, size: WidgetSize) {
+    private fun WeatherContent(initialSize: WidgetSize) {
+        // The session re-provides this local on every options change (resize),
+        // so the layout re-runs with the new cell size — no re-render needed.
+        val options = LocalAppWidgetOptions.current
+        val size = sizeFromOptions(options) ?: initialSize
+        // The worker writes the snapshot into the widget's Glance state; this
+        // read is what ties the layout to fresh data on every recomposition.
+        val snapshot =
+            currentState(WidgetStorage.KEY_SNAPSHOT)?.let { WidgetStorage.Snapshot.fromJson(it) }
         val compact = size.isCompact()
         val large = size.isLarge()
         Column(
@@ -103,6 +127,21 @@ class WeatherWidget : GlanceAppWidget() {
                     )
                 }
             } else {
+                if (large) {
+                    // Roomy cell: date and clock on top (asked for on the
+                    // phone — there is space next to the big temperature).
+                    Text(
+                        text = dateTimeText(),
+                        style =
+                            TextStyle(
+                                color = secondaryColor,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center,
+                            ),
+                        maxLines = 1,
+                        modifier = GlanceModifier.fillMaxWidth(),
+                    )
+                }
                 Text(
                     text = truncate(snapshot.cityName, if (large) 24 else 18),
                     style =
@@ -155,8 +194,8 @@ private val secondaryColor = ColorProvider(Color(0xFF49454F), Color(0xFFCAC4D0))
 
 // Size buckets, in dp. Below COMPACT_* the cell is a single row (or a narrow
 // column): show the temperature, and the city when the height allows a second
-// line. LARGE_* gets bigger type. Anything else (the default 2x2) keeps the
-// three-line layout.
+// line. LARGE_* gets bigger type plus the date/clock line. Anything else (the
+// default 2x2) keeps the three-line layout.
 private const val COMPACT_MAX_HEIGHT_DP = 110
 private const val COMPACT_MAX_WIDTH_DP = 150
 private const val COMPACT_CITY_MIN_HEIGHT_DP = 60
@@ -177,21 +216,37 @@ private data class WidgetSize(val widthDp: Int, val heightDp: Int) {
 
 /**
  * The launcher's options carry the cell size in dp (set on placement and
- * updated on every resize). Missing or zero values fall back to a mid-size
- * cell, i.e. the layout the widget had before size awareness.
+ * updated on every resize). Null or zero values mean "no size reported".
+ */
+private fun sizeFromOptions(options: Bundle?): WidgetSize? {
+    if (options == null) return null
+    val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+    val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+    if (width <= 0 || height <= 0) return null
+    return WidgetSize(width, height)
+}
+
+/**
+ * Reads the launcher's cell size for [appWidgetId]. Missing or zero values
+ * fall back to a mid-size cell, i.e. the layout the widget had before size
+ * awareness.
  */
 private fun readSize(context: Context, appWidgetId: Int): WidgetSize {
     val fallback = WidgetSize(FALLBACK_WIDTH_DP, FALLBACK_HEIGHT_DP)
     if (appWidgetId <= 0) return fallback
     val options =
         runCatching { AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId) }
-            .getOrNull() ?: return fallback
-    val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-    val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-    return WidgetSize(
-        widthDp = if (width > 0) width else fallback.widthDp,
-        heightDp = if (height > 0) height else fallback.heightDp,
-    )
+            .getOrNull()
+    return sizeFromOptions(options) ?: fallback
+}
+
+/** "sam. 19 déc. · 21:45" — locale-aware date and clock line. */
+private fun dateTimeText(): String {
+    val locale = Locale.getDefault()
+    val now = Date()
+    val date = SimpleDateFormat("EEE d MMM", locale).format(now)
+    val time = DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(now)
+    return "$date · $time"
 }
 
 /** Keeps the city name inside the cell: long names are cut, not wrapped. */

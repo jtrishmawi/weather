@@ -1,18 +1,19 @@
 package dev.keyof.weather.widget
 
 import android.content.Context
-import android.content.SharedPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import org.json.JSONObject
 
 /**
- * Shared state between the WebView app, the refresh worker and the widget.
+ * State shared between the WebView app and the widget side.
  *
  * - The app (via @capacitor/preferences) writes the active city to the
  *   CapacitorStorage group; the worker reads it here. The group name and the
  *   file name are the plugin's storage layout — reading it directly keeps the
  *   web app free of any widget-specific plugin.
- * - The worker caches the last fetch in its own file so provideGlance never
- *   does network on the composition thread and the widget can render instantly.
+ * - The weather snapshot lives in each widget instance's Glance state (the
+ *   worker writes it as JSON under [KEY_SNAPSHOT]), so the widget session
+ *   loads it at creation and Glance's update() reloads it afterwards.
  */
 object WidgetStorage {
 
@@ -20,14 +21,12 @@ object WidgetStorage {
     private const val CAPACITOR_FILE = "CapacitorStorage"
     private const val KEY_CITY = "widget-city"
 
-    /** SharedPreferences file owned by the widget side. */
-    private const val CACHE_FILE = "WeatherWidgetCache"
-    private const val KEY_CITY_NAME = "cityName"
-    private const val KEY_TEMPERATURE = "temperature"
-    private const val KEY_WEATHER_CODE = "weatherCode"
-    private const val KEY_TMAX = "tmax"
-    private const val KEY_TMIN = "tmin"
-    private const val KEY_UPDATED_AT = "updatedAt"
+    /**
+     * Preferences key under which the worker stores the snapshot JSON in the
+     * widget's Glance state. Shared by the worker (writer) and the widget
+     * content (reader).
+     */
+    val KEY_SNAPSHOT = stringPreferencesKey("weather-snapshot")
 
     data class City(val name: String, val latitude: Double, val longitude: Double)
 
@@ -38,7 +37,35 @@ object WidgetStorage {
         val tmax: Int,
         val tmin: Int,
         val updatedAt: Long,
-    )
+    ) {
+        /** Serializes to the JSON stored in the Glance state. */
+        fun toJson(): String =
+            JSONObject()
+                .put("cityName", cityName)
+                .put("temperature", temperature)
+                .put("weatherCode", weatherCode)
+                .put("tmax", tmax)
+                .put("tmin", tmin)
+                .put("updatedAt", updatedAt)
+                .toString()
+
+        companion object {
+            /** Parses the state JSON; null when absent or malformed. */
+            fun fromJson(json: String?): Snapshot? =
+                runCatching {
+                        val o = JSONObject(json)
+                        Snapshot(
+                            cityName = o.getString("cityName"),
+                            temperature = o.getInt("temperature"),
+                            weatherCode = o.getInt("weatherCode"),
+                            tmax = o.getInt("tmax"),
+                            tmin = o.getInt("tmin"),
+                            updatedAt = o.getLong("updatedAt"),
+                        )
+                    }
+                    .getOrNull()
+        }
+    }
 
     /** The city the app currently displays, or null when never shared. */
     fun readCity(context: Context): City? {
@@ -55,30 +82,5 @@ object WidgetStorage {
                 )
             }
                 .getOrNull()
-    }
-
-    fun writeSnapshot(context: Context, snapshot: Snapshot) {
-        context.getSharedPreferences(CACHE_FILE, Context.MODE_PRIVATE).edit()
-            .putString(KEY_CITY_NAME, snapshot.cityName)
-            .putInt(KEY_TEMPERATURE, snapshot.temperature)
-            .putInt(KEY_WEATHER_CODE, snapshot.weatherCode)
-            .putInt(KEY_TMAX, snapshot.tmax)
-            .putInt(KEY_TMIN, snapshot.tmin)
-            .putLong(KEY_UPDATED_AT, snapshot.updatedAt)
-            .apply()
-    }
-
-    fun readSnapshot(context: Context): Snapshot? {
-        val prefs: SharedPreferences =
-            context.getSharedPreferences(CACHE_FILE, Context.MODE_PRIVATE)
-        if (!prefs.contains(KEY_CITY_NAME)) return null
-        return Snapshot(
-            cityName = prefs.getString(KEY_CITY_NAME, "")!!,
-            temperature = prefs.getInt(KEY_TEMPERATURE, 0),
-            weatherCode = prefs.getInt(KEY_WEATHER_CODE, 0),
-            tmax = prefs.getInt(KEY_TMAX, 0),
-            tmin = prefs.getInt(KEY_TMIN, 0),
-            updatedAt = prefs.getLong(KEY_UPDATED_AT, 0L),
-        )
     }
 }
