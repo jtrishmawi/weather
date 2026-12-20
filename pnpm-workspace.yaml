@@ -1,0 +1,8 @@
+# Réglages de pnpm (avant dans .npmrc, que pnpm 11 et plus ne lit plus pour cela).
+
+# Pas de jonctions dans node_modules : Windows les bloque dans les commandes lancées par OpenCode.
+nodeLinker: hoisted
+
+# Refuse un paquet publié depuis moins de 24 h (en minutes). Sans ce délai, un pnpm-lock.yaml régénéré sur le PC
+# a fait échouer trois déploiements les 19 et 20/12/2026.
+minimumReleaseAge: 1440

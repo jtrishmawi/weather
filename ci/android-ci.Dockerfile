@@ -2,7 +2,7 @@
 # (consommée par .forgejo/workflows/build-android.yml).
 #
 # Contient : Node 24 (undici l'exige), JDK 21 (toolchain Java 21 des modules
-# de plugins Capacitor 9), pnpm 10, Android SDK 37 (licences pré-acceptées),
+# de plugins Capacitor 9), pnpm 12, Android SDK 37 (licences pré-acceptées),
 # et les caches pnpm/Gradle pré-chauffés pour accélérer les runs CI.
 #
 # Build depuis la racine du repo :
@@ -23,7 +23,8 @@ RUN curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/ho
 ENV JAVA_HOME=/opt/java
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
-RUN npm install -g pnpm@10
+# Même version que packageManager dans package.json
+RUN npm install -g pnpm@12.30.1
 
 # Android SDK : cmdline-tools + platform 37 + build-tools 37/36 (AGP en demande
 # les deux) + platform-tools. Licences pré-acceptées via hachages — évite
@@ -45,7 +46,7 @@ RUN mkdir -p "$ANDROID_HOME/cmdline-tools" "$ANDROID_HOME/licenses" \
 # 2. distribution Gradle + dépendances Maven via un assembleDebug complet.
 # Les sources android/ sont supprimées à la fin : l'image ne garde que les caches.
 WORKDIR /src
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY android ./android
