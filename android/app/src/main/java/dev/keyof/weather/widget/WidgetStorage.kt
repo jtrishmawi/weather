@@ -36,6 +36,7 @@ object WidgetStorage {
         val weatherCode: Int,
         val tmax: Int,
         val tmin: Int,
+        val rainProbability: Int,
         val updatedAt: Long,
     ) {
         /** Serializes to the JSON stored in the Glance state. */
@@ -46,6 +47,7 @@ object WidgetStorage {
                 .put("weatherCode", weatherCode)
                 .put("tmax", tmax)
                 .put("tmin", tmin)
+                .put("rainProbability", rainProbability)
                 .put("updatedAt", updatedAt)
                 .toString()
 
@@ -60,6 +62,9 @@ object WidgetStorage {
                             weatherCode = o.getInt("weatherCode"),
                             tmax = o.getInt("tmax"),
                             tmin = o.getInt("tmin"),
+                            // optInt: snapshots written before the rain field existed
+                            // still parse (rain shows as 0 rather than dropping out).
+                            rainProbability = o.optInt("rainProbability", 0),
                             updatedAt = o.getLong("updatedAt"),
                         )
                     }
