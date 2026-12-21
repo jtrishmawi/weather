@@ -6,6 +6,8 @@
 > Phase 4 : workflow CI Forgejo `build-android.yml` **vert** — APK debug buildé
 > en ~2 min par run dans l'image CI maison (registre LAN), artifact
 > `weather-debug-apk` ; keystore de release reporté.
+> Phase 6 : widgets à taille fixe (petit/moyen/grand) implémentés et testés
+> sur téléphone physique (décembre 2026).
 
 ## Objectif
 
@@ -159,3 +161,28 @@ Trois bugs constatés sur téléphone réel, corrigés dans la même PR :
 - `vite-plugin-mkcert` et le dev server HTTPS restent propres au web ; l'app
   consomme les assets buildés.
 - Le déploiement Coolify (Dockerfile) est inchangé par ce plan.
+
+## Phase 6 — Widgets à taille fixe (décembre 2026)
+
+Retour terrain : l'widget adaptatif de la phase 5 restait illisible à
+certaines tailles — il lisait la taille via `OPTION_APPWIDGET_MIN_WIDTH/HEIGHT`
+des `LocalAppWidgetOptions`, qui sont des **bornes inférieures** et non la
+taille courante (le launcher décide). Option retenue avec Tarek : trois
+widgets à taille fixe plutôt qu'un widget adaptatif (`LocalSize` /
+`SizeMode.Responsive` écartés).
+
+- Trois `GlanceAppWidget` — petit 2×2, moyen 4×2, grand 4×4 — chacun avec son
+  receiver et ses métadonnées à `targetCell` fixe, `SizeMode.Exact` et une
+  mise en page figée par taille : plus aucune détection de taille à
+  l'exécution.
+- Priorité d'affichage : température > icône > ville > min/max > pluie ;
+  horloge et date en plus dans le grand format, quand la place reste.
+- Pluie ajoutée au flux du worker (`precipitation_probability_max`
+  d'Open-Meteo) et au snapshot (`rainProbability`, rétro-compatible via
+  `optInt` : les anciens snapshots JSON se lisent toujours).
+- Le worker rafraîchit toutes les instances des trois receivers ; une classe
+  de base commune rafraîchit à la pose et annule le travail périodique à la
+  suppression de la dernière instance, tous formats confondus.
+- Vérifié sur SM-S938B (Android 17, One UI) : les trois tailles rendent les
+  données en direct en clair et en sombre ; un tap ouvre l'app. L'ancienne
+  instance du receiver supprimé disparaît de la mise à jour ; rien à migrer.

@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import androidx.glance.appwidget.AppWidgetId
+import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.state.GlanceState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.work.CoroutineWorker
@@ -33,6 +34,7 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
 
         val current = json.getJSONObject("current")
         val daily = json.getJSONObject("daily")
+        val rainProb = daily.optJSONArray("precipitation_probability_max")
         val snapshot =
             WidgetStorage.Snapshot(
                 cityName = city.name,
@@ -40,6 +42,10 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
                 weatherCode = current.getInt("weather_code"),
                 tmax = Math.round(daily.getJSONArray("temperature_2m_max").getDouble(0)).toInt(),
                 tmin = Math.round(daily.getJSONArray("temperature_2m_min").getDouble(0)).toInt(),
+                rainProbability =
+                    if (rainProb != null && rainProb.length() > 0)
+                        Math.round(rainProb.getDouble(0)).toInt()
+                    else 0,
                 updatedAt = System.currentTimeMillis(),
             )
         refreshWidgetInstances(applicationContext, snapshot)
@@ -67,17 +73,19 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
         snapshot: WidgetStorage.Snapshot,
     ) {
         val manager = AppWidgetManager.getInstance(context)
-        val component = ComponentName(context, WeatherWidgetReceiver::class.java)
         val json = snapshot.toJson()
-        manager.getAppWidgetIds(component).forEach { appWidgetId ->
-            GlanceState.updateValue(
-                context,
-                PreferencesGlanceStateDefinition,
-                "appWidget-$appWidgetId",
-            ) { prefs ->
-                prefs.toMutablePreferences().apply { this[WidgetStorage.KEY_SNAPSHOT] = json }
+        // Every fixed-size variant is refreshed from the same snapshot.
+        for ((widget, component) in widgetTargets(context)) {
+            manager.getAppWidgetIds(component).forEach { appWidgetId ->
+                GlanceState.updateValue(
+                    context,
+                    PreferencesGlanceStateDefinition,
+                    "appWidget-$appWidgetId",
+                ) { prefs ->
+                    prefs.toMutablePreferences().apply { this[WidgetStorage.KEY_SNAPSHOT] = json }
+                }
+                widget.update(context, AppWidgetId(appWidgetId))
             }
-            WeatherWidget().update(context, AppWidgetId(appWidgetId))
         }
     }
 
@@ -88,7 +96,7 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
                     "https://api.open-meteo.com/v1/forecast" +
                         "?latitude=$latitude&longitude=$longitude" +
                         "&current=temperature_2m,weather_code" +
-                        "&daily=temperature_2m_max,temperature_2m_min" +
+                        "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
                         "&forecast_days=1&timezone=auto",
                 )
             val connection = url.openConnection() as HttpURLConnection
@@ -106,6 +114,23 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
         const val PERIOD_MINUTES = 15L
         const val UNIQUE_WORK_NAME = "weather-widget-refresh"
         private const val TIME_OUT_MS = 15_000
+
+        /** The three fixed-size weather widgets paired with their receivers. */
+        fun widgetTargets(context: Context): List<Pair<GlanceAppWidget, ComponentName>> =
+            listOf(
+                WeatherSmallWidget() to ComponentName(context, WeatherSmallReceiver::class.java),
+                WeatherMediumWidget() to
+                    ComponentName(context, WeatherMediumReceiver::class.java),
+                WeatherLargeWidget() to ComponentName(context, WeatherLargeReceiver::class.java),
+            )
+
+        /** True when no instance of any weather-widget variant remains. */
+        fun noInstancesLeft(context: Context): Boolean {
+            val manager = AppWidgetManager.getInstance(context)
+            return widgetTargets(context).all { (_, component) ->
+                manager.getAppWidgetIds(component).isEmpty()
+            }
+        }
 
         /** Keeps the periodic refresh alive; idempotent (KEEP policy). */
         fun schedulePeriodic(context: Context) {

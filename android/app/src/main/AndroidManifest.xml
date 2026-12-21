@@ -25,11 +25,23 @@
             </intent-filter>
         </activity>
 
-        <receiver android:name=".widget.WeatherWidgetReceiver" android:exported="true" android:label="@string/app_name">
+        <receiver android:name=".widget.WeatherSmallReceiver" android:exported="true" android:label="@string/widget_small_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/weather_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/weather_widget_small" />
+        </receiver>
+        <receiver android:name=".widget.WeatherMediumReceiver" android:exported="true" android:label="@string/widget_medium_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/weather_widget_medium" />
+        </receiver>
+        <receiver android:name=".widget.WeatherLargeReceiver" android:exported="true" android:label="@string/widget_large_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/weather_widget_large" />
         </receiver>
 
         <provider

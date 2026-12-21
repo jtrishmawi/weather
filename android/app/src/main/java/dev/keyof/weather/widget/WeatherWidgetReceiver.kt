@@ -1,7 +1,6 @@
 package dev.keyof.weather.widget
 
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -10,17 +9,15 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 
 /**
- * Receives the widget broadcasts: on placement (and framework updates) it
- * kicks off an immediate refresh and keeps the periodic one alive; when the
- * last instance is removed it cancels the periodic work.
+ * Shared broadcast handling for the three weather-widget receivers: on placement
+ * (and framework updates) it kicks off an immediate refresh and keeps the
+ * periodic one alive; when the last instance of every variant is removed it
+ * cancels the periodic work.
  *
- * Resizes need no override: with SizeMode.Exact the base options-change path
- * pushes the new cell size into the running session, which re-provides
- * LocalAppWidgetOptions and re-lays the widget out.
+ * Resizes need no override: each variant is a fixed size, and [SizeMode.Exact]
+ * keeps the content measured at whatever cell the launcher allocates.
  */
-class WeatherWidgetReceiver : GlanceAppWidgetReceiver() {
-
-    override val glanceAppWidget: GlanceAppWidget = WeatherWidget()
+abstract class BaseWeatherWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onUpdate(
         context: Context,
@@ -39,10 +36,22 @@ class WeatherWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        // Stop the background refresh once no instance is left.
-        val remaining =
-            AppWidgetManager.getInstance(context)
-                .getAppWidgetIds(ComponentName(context, WeatherWidgetReceiver::class.java))
-        if (remaining.isEmpty()) WeatherWorker.cancelPeriodic(context)
+        // Stop the background refresh once no instance is left (any variant).
+        if (WeatherWorker.noInstancesLeft(context)) WeatherWorker.cancelPeriodic(context)
     }
+}
+
+/** Small fixed widget (compact square). */
+class WeatherSmallReceiver : BaseWeatherWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = WeatherSmallWidget()
+}
+
+/** Medium fixed widget (wide rectangle). */
+class WeatherMediumReceiver : BaseWeatherWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = WeatherMediumWidget()
+}
+
+/** Large fixed widget (roomy square). */
+class WeatherLargeReceiver : BaseWeatherWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = WeatherLargeWidget()
 }

@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">Weather</string>
     <string name="title_activity_main">Weather</string>
+    <string name="widget_small_label">Weather · Small</string>
+    <string name="widget_medium_label">Weather · Medium</string>
+    <string name="widget_large_label">Weather · Large</string>
     <string name="package_name">dev.keyof.weather</string>
     <string name="custom_url_scheme">dev.keyof.weather</string>
 </resources>
