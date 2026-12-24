@@ -1,0 +1,28 @@
+# Contrôle du site web (l'APK Android a son propre workflow). Même version de Node que le Dockerfile.
+# Renovate ne fusionne seul que si ce contrôle est vert.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: docker
+    container: node:22-bookworm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: pnpm (version fixée par packageManager)
+        run: corepack enable
+
+      - name: Dépendances
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Types et construction
+        run: pnpm build
