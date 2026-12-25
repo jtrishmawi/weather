@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Large fixed widget: roomy square (4x4 cells). Fixed size — the layout in
-     WeatherLargeWidget is tuned for it; refreshes are owned by WorkManager. -->
+<!-- Kept so widgets already placed go on working; hidden from the menu.
+     Same responsive content as weather_widget_medium. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:minWidth="250dp"
     android:minHeight="250dp"
     android:targetCellWidth="4"
     android:targetCellHeight="4"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="hide_from_picker"
+    tools:targetApi="28" />

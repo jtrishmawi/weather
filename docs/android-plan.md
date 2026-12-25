@@ -186,3 +186,16 @@ widgets à taille fixe plutôt qu'un widget adaptatif (`LocalSize` /
 - Vérifié sur SM-S938B (Android 17, One UI) : les trois tailles rendent les
   données en direct en clair et en sombre ; un tap ouvre l'app. L'ancienne
   instance du receiver supprimé disparaît de la mise à jour ; rien à migrer.
+
+## Phase 7 — Un seul widget responsif (décembre 2026)
+
+Retour terrain : les trois tailles fixes laissaient le widget à moitié vide.
+Remplacées par un contenu unique, calculé depuis la taille réelle.
+
+- `LocalSize` (et non les bornes `OPTION_APPWIDGET_MIN_*`) avec
+  `SizeMode.Exact` ; `planFor` (`WidgetLayout.kt`) répartit toute la hauteur
+  entre météo actuelle, prochaines heures, détails et prochains jours.
+- Le worker demande aussi à Open-Meteo le ressenti, le vent, 8 heures et
+  5 jours ; les anciens snapshots se lisent toujours.
+- Un seul widget dans le menu (4×2, redimensionnable) ; les récepteurs petit
+  et grand restent, masqués, pour les widgets déjà posés.

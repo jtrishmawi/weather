@@ -14,8 +14,8 @@ import androidx.work.WorkManager
  * periodic one alive; when the last instance of every variant is removed it
  * cancels the periodic work.
  *
- * Resizes need no override: each variant is a fixed size, and [SizeMode.Exact]
- * keeps the content measured at whatever cell the launcher allocates.
+ * Resizes need no override: Glance recomposes the widget at its new size
+ * ([ResponsiveWeatherWidget] uses SizeMode.Exact).
  */
 abstract class BaseWeatherWidgetReceiver : GlanceAppWidgetReceiver() {
 
@@ -41,17 +41,17 @@ abstract class BaseWeatherWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 }
 
-/** Small fixed widget (compact square). */
+/** Kept for widgets already placed; hidden from the widget menu. */
 class WeatherSmallReceiver : BaseWeatherWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = WeatherSmallWidget()
 }
 
-/** Medium fixed widget (wide rectangle). */
+/** The one offered in the widget menu. */
 class WeatherMediumReceiver : BaseWeatherWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = WeatherMediumWidget()
 }
 
-/** Large fixed widget (roomy square). */
+/** Kept for widgets already placed; hidden from the widget menu. */
 class WeatherLargeReceiver : BaseWeatherWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = WeatherLargeWidget()
 }

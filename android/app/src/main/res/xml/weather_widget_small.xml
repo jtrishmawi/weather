@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Small fixed widget: compact square (2x2 cells). Fixed size — the layout in
-     WeatherSmallWidget is tuned for it; refreshes are owned by WorkManager
-     (updatePeriodMillis stays 0). -->
+<!-- Kept so widgets already placed go on working; hidden from the menu.
+     Same responsive content as weather_widget_medium. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="hide_from_picker"
+    tools:targetApi="28" />

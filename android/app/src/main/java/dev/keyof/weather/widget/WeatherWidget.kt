@@ -3,12 +3,14 @@ package dev.keyof.weather.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -16,212 +18,291 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
-import androidx.glance.currentState
 import androidx.glance.color.ColorProvider
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
-import androidx.glance.text.TextAlign
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import dev.keyof.weather.MainActivity
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/** The three fixed widget sizes offered in the widget menu. */
-enum class WidgetVariant {
-    SMALL,
-    MEDIUM,
-    LARGE,
-}
+import kotlin.math.min
 
 /**
- * Home-screen widget showing the current temperature for the city picked in
- * the app. Three fixed-size variants (small / medium / large) are offered in
- * the widget menu; each renders a layout tuned for its own cell and reads the
- * snapshot the worker stores in the widget's Glance state (no network here).
+ * Responsive home-screen widget: one content for every size. Glance composes
+ * it at the real size(s) reported by the launcher ([SizeMode.Exact]), read
+ * through [LocalSize], and [planFor] turns that size into sections that
+ * always add up to the full height. Never read OPTION_APPWIDGET_MIN_* here:
+ * those are lower bounds, not the current size.
  *
- * Because every variant has a fixed size, there is no runtime size detection:
- * each layout is deterministic and hand-tuned, so it stays readable at its
- * size. [SizeMode.Exact] only makes Glance measure the content at the cell the
- * launcher actually allocates (the old code instead read the option bounds by
- * hand, which launchers do not fill with the current size). The text palette
- * follows day/night — black text on the dark home screen was unreadable.
+ * The three classes only exist because each receiver needs its own: widgets
+ * already placed keep working.
  */
-class WeatherSmallWidget : GlanceAppWidget() {
+abstract class ResponsiveWeatherWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent { WeatherContent(WidgetVariant.SMALL) }
+        provideContent { WeatherContent() }
     }
 }
 
-class WeatherMediumWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Exact
+class WeatherSmallWidget : ResponsiveWeatherWidget()
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent { WeatherContent(WidgetVariant.MEDIUM) }
-    }
-}
+class WeatherMediumWidget : ResponsiveWeatherWidget()
 
-class WeatherLargeWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Exact
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent { WeatherContent(WidgetVariant.LARGE) }
-    }
-}
+class WeatherLargeWidget : ResponsiveWeatherWidget()
 
 @Composable
-private fun WeatherContent(variant: WidgetVariant) {
+private fun WeatherContent() {
     // The worker writes the snapshot into the widget's Glance state; this read
     // is what ties the layout to fresh data on every recomposition.
     val snapshot =
         currentState(WidgetStorage.KEY_SNAPSHOT)?.let { WidgetStorage.Snapshot.fromJson(it) }
-    Column(
+    val size = LocalSize.current
+    val plan =
+        planFor(
+            size.width.value,
+            size.height.value,
+            snapshot?.hours?.size ?: 0,
+            snapshot?.days?.size ?: 0,
+        )
+    Box(
         modifier =
             GlanceModifier
                 .clickable(actionStartActivity<MainActivity>())
                 .fillMaxSize()
                 .background(GlanceTheme.colors.widgetBackground)
                 .cornerRadius(16.dp)
-                .padding(paddingFor(variant)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(plan.padding.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        if (snapshot == null) {
-            Text(
-                text = placeholderText(),
-                style = TextStyle(color = secondaryColor, fontSize = 12.sp, textAlign = TextAlign.Center),
-                maxLines = 2,
+        when {
+            snapshot == null ->
+                Label(placeholderText(), (min(size.width.value, size.height.value) * 0.12f).coerceIn(12f, 20f), lines = 3)
+            plan.band -> BandContent(snapshot, plan)
+            else -> StackContent(snapshot, plan)
+        }
+    }
+}
+
+/** Low widget (2x1, 4x1): a single line over the whole width. */
+@Composable
+private fun BandContent(snapshot: WidgetStorage.Snapshot, plan: WidgetPlan) {
+    Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        WideHero(
+            snapshot,
+            plan.innerWidth - plan.hourlyWidth - (if (plan.hourCount > 0) plan.gap else 0f),
+            plan.heroHeight,
+            false,
+            GlanceModifier.defaultWeight().fillMaxHeight(),
+        )
+        if (plan.hourCount > 0) {
+            Spacer(modifier = GlanceModifier.width(plan.gap.dp))
+            HourlyStrip(
+                snapshot,
+                plan,
+                GlanceModifier.width(plan.hourlyWidth.dp).fillMaxHeight(),
             )
-            return@Column
-        }
-        when (variant) {
-            WidgetVariant.SMALL -> smallContent(snapshot)
-            WidgetVariant.MEDIUM -> mediumContent(snapshot)
-            WidgetVariant.LARGE -> largeContent(snapshot)
         }
     }
 }
 
-/** Compact square: temperature first, icon beside it, city below. */
+/** Every other size: sections stacked from top to bottom, the hero takes the rest. */
 @Composable
-private fun smallContent(snapshot: WidgetStorage.Snapshot) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = "${snapshot.temperature}°",
-            style = TextStyle(color = primaryColor, fontSize = 30.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-        Spacer(modifier = GlanceModifier.width(4.dp))
-        Text(
-            text = wmoEmoji(snapshot.weatherCode),
-            style = TextStyle(fontSize = 22.sp),
-            maxLines = 1,
-        )
+private fun StackContent(snapshot: WidgetStorage.Snapshot, plan: WidgetPlan) {
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+        val hero = GlanceModifier.fillMaxWidth().defaultWeight()
+        if (plan.wide) {
+            WideHero(snapshot, plan.innerWidth, plan.heroHeight, plan.showDetails, hero)
+        } else {
+            NarrowHero(snapshot, plan.innerWidth, plan.heroHeight, hero)
+        }
+        if (plan.hourCount > 0) {
+            Spacer(modifier = GlanceModifier.height(plan.gap.dp))
+            HourlyStrip(snapshot, plan, GlanceModifier.fillMaxWidth().height(plan.hourlyHeight.dp))
+        }
+        if (plan.showDetails) {
+            Spacer(modifier = GlanceModifier.height(plan.gap.dp))
+            DetailsRow(snapshot, GlanceModifier.fillMaxWidth().height(DETAILS_HEIGHT.dp))
+        }
+        if (plan.dayCount > 0) {
+            Spacer(modifier = GlanceModifier.height(plan.gap.dp))
+            // Nested column: a Glance container accepts 10 children at most.
+            Column(modifier = GlanceModifier.fillMaxWidth()) {
+                snapshot.days.take(plan.dayCount).forEach { DayRow(it, plan) }
+            }
+        }
     }
-    Text(
-        text = truncate(snapshot.cityName, 12),
-        style = TextStyle(color = secondaryColor, fontSize = 12.sp),
-        maxLines = 1,
-        modifier = GlanceModifier.padding(top = 2.dp),
-    )
 }
 
-/** Wide rectangle: city, temperature + icon, then min/max and rain. */
+/** Emoji and temperature on one side, city and min/max on the other. */
 @Composable
-private fun mediumContent(snapshot: WidgetStorage.Snapshot) {
-    Text(
-        text = truncate(snapshot.cityName, 20),
-        style = TextStyle(color = secondaryColor, fontSize = 13.sp, textAlign = TextAlign.Center),
-        maxLines = 1,
-        modifier = GlanceModifier.fillMaxWidth(),
-    )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = "${snapshot.temperature}°",
-            style = TextStyle(color = primaryColor, fontSize = 28.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
+private fun WideHero(
+    snapshot: WidgetStorage.Snapshot,
+    width: Float,
+    height: Float,
+    rainShownElsewhere: Boolean,
+    modifier: GlanceModifier,
+) {
+    val temperature = "${snapshot.temperature}°"
+    val font = tempFont(temperature, width * 0.52f, height * 0.88f)
+    val roomy = width >= 260f
+    val lines = if (height >= (if (roomy) 84f else 66f)) 3 else 2
+    val textWidth = width - font * (tempWidthFactor(temperature) + EMOJI_RATIO * 1.30f) - 6f
+    val small = min(height / (lines * 1.45f), textWidth / (if (roomy && lines == 3) 9.5f else 6.2f)).coerceIn(10f, 20f)
+    val minMax = "↓${snapshot.tmin}° ↑${snapshot.tmax}°"
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Label(wmoEmoji(snapshot.weatherCode), font * EMOJI_RATIO)
+        Label(temperature, font, primary = true, bold = true)
         Spacer(modifier = GlanceModifier.width(6.dp))
-        Text(
-            text = wmoEmoji(snapshot.weatherCode),
-            style = TextStyle(fontSize = 22.sp),
-            maxLines = 1,
-        )
-    }
-    Row(modifier = GlanceModifier.padding(top = 4.dp)) {
-        Text(
-            text = "↓ ${snapshot.tmin}°  ↑ ${snapshot.tmax}°",
-            style = TextStyle(color = secondaryColor, fontSize = 13.sp),
-            maxLines = 1,
-        )
-        Spacer(modifier = GlanceModifier.width(10.dp))
-        Text(
-            text = "💧 ${snapshot.rainProbability}%",
-            style = TextStyle(color = secondaryColor, fontSize = 13.sp),
-            maxLines = 1,
-        )
+        Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.End) {
+            val line = GlanceModifier.fillMaxWidth()
+            Label(snapshot.cityName, small * 1.1f, line, TextAlign.End, primary = true)
+            Label(
+                if (roomy && lines == 3 && !rainShownElsewhere) "$minMax 💧${snapshot.rainProbability}%" else minMax,
+                small * 0.95f,
+                line,
+                TextAlign.End,
+            )
+            if (lines == 3) {
+                val last = if (roomy) dateTimeText() else "💧 ${snapshot.rainProbability}%"
+                Label(last, small * (if (roomy) 0.85f else 0.95f), line, TextAlign.End)
+            }
+        }
     }
 }
 
-/** Roomy square: date/clock on top, bigger type, then min/max and rain. */
+/** Narrow widget (2x2 and taller): city, big temperature, min/max and rain. */
 @Composable
-private fun largeContent(snapshot: WidgetStorage.Snapshot) {
-    Text(
-        text = dateTimeText(),
-        style = TextStyle(color = secondaryColor, fontSize = 12.sp, textAlign = TextAlign.Center),
-        maxLines = 1,
-        modifier = GlanceModifier.fillMaxWidth(),
-    )
-    Text(
-        text = truncate(snapshot.cityName, 24),
-        style = TextStyle(color = secondaryColor, fontSize = 16.sp, textAlign = TextAlign.Center),
-        maxLines = 1,
-        modifier = GlanceModifier.fillMaxWidth(),
-    )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = "${snapshot.temperature}°",
-            style = TextStyle(color = primaryColor, fontSize = 44.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-        Spacer(modifier = GlanceModifier.width(8.dp))
-        Text(
-            text = wmoEmoji(snapshot.weatherCode),
-            style = TextStyle(fontSize = 32.sp),
-            maxLines = 1,
-        )
+private fun NarrowHero(
+    snapshot: WidgetStorage.Snapshot,
+    width: Float,
+    height: Float,
+    modifier: GlanceModifier,
+) {
+    val small = min(height * 0.12f, width / 9f).coerceIn(11f, 18f)
+    val temperature = "${snapshot.temperature}°"
+    val font = tempFont(temperature, width, height - 3 * small * LINE)
+    val line = GlanceModifier.fillMaxWidth()
+    Column(modifier = modifier) {
+        Label(snapshot.cityName, small, line, TextAlign.Center, primary = true)
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Label(wmoEmoji(snapshot.weatherCode), font * EMOJI_RATIO)
+            Label(temperature, font, primary = true, bold = true)
+        }
+        Label("↓ ${snapshot.tmin}°  ↑ ${snapshot.tmax}°", small, line, TextAlign.Center)
+        Label("💧 ${snapshot.rainProbability}%", small, line, TextAlign.Center)
     }
+}
+
+/** Next hours, spread evenly over the width. */
+@Composable
+private fun HourlyStrip(
+    snapshot: WidgetStorage.Snapshot,
+    plan: WidgetPlan,
+    modifier: GlanceModifier,
+) {
+    val h = plan.hourlyHeight
+    val cell = plan.hourlyWidth / plan.hourCount
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        snapshot.hours.take(plan.hourCount).forEach { hour ->
+            Column(
+                modifier = GlanceModifier.defaultWeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Label(hour.time, min(h * 0.17f, cell * 0.29f).coerceIn(9f, 15f))
+                Label(wmoEmoji(hour.weatherCode), min(h * 0.27f, cell * 0.60f).coerceIn(12f, 30f))
+                Label("${hour.temperature}°", min(h * 0.20f, cell * 0.40f).coerceIn(10f, 18f), primary = true)
+            }
+        }
+    }
+}
+
+/** Feels-like temperature, rain and wind. */
+@Composable
+private fun DetailsRow(snapshot: WidgetStorage.Snapshot, modifier: GlanceModifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        val cell = GlanceModifier.defaultWeight()
+        snapshot.feelsLike?.let { Label("${feelsLikeText()} $it°", 14f, cell, TextAlign.Center) }
+        Label("💧 ${snapshot.rainProbability}%", 14f, cell, TextAlign.Center)
+        snapshot.windKmh?.let { Label("💨 $it km/h", 14f, cell, TextAlign.Center) }
+    }
+}
+
+/** One forecast day: name, sky, rain, min and max. */
+@Composable
+private fun DayRow(day: WidgetStorage.Day, plan: WidgetPlan) {
+    val font = min(plan.dayRowHeight * 0.50f, plan.innerWidth / 11f).coerceIn(11f, 18f)
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().height(plan.dayRowHeight.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val cell = GlanceModifier.defaultWeight()
+        Label(dayName(day.date), font, cell, TextAlign.Start, primary = true)
+        Label(wmoEmoji(day.weatherCode), font * 1.15f, if (plan.wide) cell else GlanceModifier, TextAlign.Center)
+        if (plan.wide) Label("💧 ${day.rainProbability}%", font, cell, TextAlign.Center)
+        Label("${day.tmin}° ${day.tmax}°", font, cell, TextAlign.End, primary = true)
+    }
+}
+
+/** Single text; [size] is in dp so the system font scale cannot overflow the plan. */
+@Composable
+private fun Label(
+    text: String,
+    size: Float,
+    modifier: GlanceModifier = GlanceModifier,
+    align: TextAlign = TextAlign.Center,
+    primary: Boolean = false,
+    bold: Boolean = false,
+    lines: Int = 1,
+) {
+    val fontScale = LocalContext.current.resources.configuration.fontScale.coerceAtLeast(0.5f)
+    val fontSize: TextUnit = (size / fontScale).sp
     Text(
-        text = "↓ ${snapshot.tmin}°   ↑ ${snapshot.tmax}°",
-        style = TextStyle(color = secondaryColor, fontSize = 16.sp),
-        maxLines = 1,
-        modifier = GlanceModifier.padding(top = 4.dp),
-    )
-    Text(
-        text = "💧 ${snapshot.rainProbability}%",
-        style = TextStyle(color = secondaryColor, fontSize = 14.sp),
-        maxLines = 1,
-        modifier = GlanceModifier.padding(top = 2.dp),
+        text = text,
+        modifier = modifier,
+        style =
+            TextStyle(
+                color = if (primary) primaryColor else secondaryColor,
+                fontSize = fontSize,
+                fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+                textAlign = align,
+            ),
+        maxLines = lines,
     )
 }
 
 // Neutral, language-detected hint shown before the first fetch.
 private fun placeholderText(): String =
-    when (java.util.Locale.getDefault().language) {
+    when (Locale.getDefault().language) {
         "fr" -> "Ouvrez l'appli pour choisir une ville"
         "ar" -> "افتح التطبيق لاختيار مدينة"
         else -> "Open the app to choose a city"
+    }
+
+private fun feelsLikeText(): String =
+    when (Locale.getDefault().language) {
+        "fr" -> "Ressenti"
+        "ar" -> "المحسوسة"
+        else -> "Feels"
     }
 
 // Day/night palette. The widget background follows the launcher (system theme
@@ -229,13 +310,6 @@ private fun placeholderText(): String =
 // the dark home screen was unreadable in dark mode.
 private val primaryColor = ColorProvider(Color(0xFF1C1B1F), Color(0xFFE6E1E5))
 private val secondaryColor = ColorProvider(Color(0xFF49454F), Color(0xFFCAC4D0))
-
-private fun paddingFor(variant: WidgetVariant): Dp =
-    when (variant) {
-        WidgetVariant.SMALL -> 8.dp
-        WidgetVariant.MEDIUM -> 12.dp
-        WidgetVariant.LARGE -> 16.dp
-    }
 
 /** "sam. 19 déc. · 21:45" — locale-aware date and clock line. */
 private fun dateTimeText(): String {
@@ -246,9 +320,13 @@ private fun dateTimeText(): String {
     return "$date · $time"
 }
 
-/** Keeps the city name inside the cell: long names are cut, not wrapped. */
-private fun truncate(text: String, max: Int): String =
-    if (text.length <= max) text else text.take(max - 1) + "…"
+/** "2026-12-26" -> "sam." in the phone language. */
+private fun dayName(date: String): String =
+    runCatching {
+            val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(date)!!
+            SimpleDateFormat("EEE", Locale.getDefault()).format(day)
+        }
+        .getOrDefault(date)
 
 /** Emoji for a WMO weather code, matching the app's icon language. */
 internal fun wmoEmoji(code: Int): String =

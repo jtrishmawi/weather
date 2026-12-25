@@ -2,6 +2,7 @@ package dev.keyof.weather.widget
 
 import android.content.Context
 import androidx.datastore.preferences.core.stringPreferencesKey
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -30,6 +31,18 @@ object WidgetStorage {
 
     data class City(val name: String, val latitude: Double, val longitude: Double)
 
+    /** One upcoming hour; [time] is already "HH:mm" in the city's time zone. */
+    data class Hour(val time: String, val temperature: Int, val weatherCode: Int)
+
+    /** One upcoming day; [date] is "yyyy-MM-dd". */
+    data class Day(
+        val date: String,
+        val tmin: Int,
+        val tmax: Int,
+        val weatherCode: Int,
+        val rainProbability: Int,
+    )
+
     data class Snapshot(
         val cityName: String,
         val temperature: Int,
@@ -38,6 +51,10 @@ object WidgetStorage {
         val tmin: Int,
         val rainProbability: Int,
         val updatedAt: Long,
+        val feelsLike: Int? = null,
+        val windKmh: Int? = null,
+        val hours: List<Hour> = emptyList(),
+        val days: List<Day> = emptyList(),
     ) {
         /** Serializes to the JSON stored in the Glance state. */
         fun toJson(): String =
@@ -49,7 +66,39 @@ object WidgetStorage {
                 .put("tmin", tmin)
                 .put("rainProbability", rainProbability)
                 .put("updatedAt", updatedAt)
+                .putOpt("feelsLike", feelsLike)
+                .putOpt("windKmh", windKmh)
+                .put("hours", hoursToJson())
+                .put("days", daysToJson())
                 .toString()
+
+        private fun hoursToJson(): JSONArray {
+            val array = JSONArray()
+            hours.forEach {
+                array.put(
+                    JSONObject()
+                        .put("time", it.time)
+                        .put("temperature", it.temperature)
+                        .put("weatherCode", it.weatherCode),
+                )
+            }
+            return array
+        }
+
+        private fun daysToJson(): JSONArray {
+            val array = JSONArray()
+            days.forEach {
+                array.put(
+                    JSONObject()
+                        .put("date", it.date)
+                        .put("tmin", it.tmin)
+                        .put("tmax", it.tmax)
+                        .put("weatherCode", it.weatherCode)
+                        .put("rainProbability", it.rainProbability),
+                )
+            }
+            return array
+        }
 
         companion object {
             /** Parses the state JSON; null when absent or malformed. */
@@ -66,9 +115,34 @@ object WidgetStorage {
                             // still parse (rain shows as 0 rather than dropping out).
                             rainProbability = o.optInt("rainProbability", 0),
                             updatedAt = o.getLong("updatedAt"),
+                            // Absent from snapshots written by older versions.
+                            feelsLike = if (o.has("feelsLike")) o.getInt("feelsLike") else null,
+                            windKmh = if (o.has("windKmh")) o.getInt("windKmh") else null,
+                            hours =
+                                objects(o.optJSONArray("hours")).map {
+                                    Hour(
+                                        it.getString("time"),
+                                        it.getInt("temperature"),
+                                        it.getInt("weatherCode"),
+                                    )
+                                },
+                            days =
+                                objects(o.optJSONArray("days")).map {
+                                    Day(
+                                        it.getString("date"),
+                                        it.getInt("tmin"),
+                                        it.getInt("tmax"),
+                                        it.getInt("weatherCode"),
+                                        it.getInt("rainProbability"),
+                                    )
+                                },
                         )
                     }
                     .getOrNull()
+
+            private fun objects(array: JSONArray?): List<JSONObject> =
+                if (array == null) emptyList()
+                else (0 until array.length()).map { array.getJSONObject(it) }
         }
     }
 

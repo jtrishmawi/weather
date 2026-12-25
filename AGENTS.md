@@ -46,7 +46,7 @@ l'URL directement, avant de soupçonner le code. La date de l'environnement est 
 - `appId` `dev.keyof.weather` ; `android/` est versionné. Le code web dans l'app vient de `dist/` par `cap sync` :
   corriger `src/`, jamais les copies générées sous `android/app/src/main/assets/`.
 - Widget : `android/app/src/main/java/dev/keyof/weather/widget/` (`WeatherWidget.kt`, receiver, worker, stockage).
-  Glance 1.2.0 : `SizeMode.Exact` et `LocalAppWidgetOptions` pour suivre la taille ; les données passent par l'état
+  Glance 1.2.0 : `SizeMode.Exact` et `LocalSize` pour suivre la taille (`WidgetLayout.kt` répartit la surface) ; les données passent par l'état
   Glance de chaque widget, pas par SharedPreferences (`docs/android-plan.md`, phase 5). Avant de changer d'API Glance,
   lire sa doc à jour (Context7), pas le bytecode.
 - Vérifier sur le téléphone de Tarek par `adb` : installer, lancer, captures d'écran (`adb exec-out screencap -p`),

@@ -47,10 +47,53 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
                         Math.round(rainProb.getDouble(0)).toInt()
                     else 0,
                 updatedAt = System.currentTimeMillis(),
+                feelsLike = roundedOrNull(current, "apparent_temperature"),
+                windKmh = roundedOrNull(current, "wind_speed_10m"),
+                hours = nextHours(json.optJSONObject("hourly")),
+                days = nextDays(daily),
             )
         refreshWidgetInstances(applicationContext, snapshot)
         return Result.success()
     }
+
+    private fun roundedOrNull(json: JSONObject, key: String): Int? =
+        json.optDouble(key).takeUnless { it.isNaN() }?.let { Math.round(it).toInt() }
+
+    /** Hours after the current one (index 0); empty if the block is unusable. */
+    private fun nextHours(hourly: JSONObject?): List<WidgetStorage.Hour> =
+        runCatching {
+                val times = hourly!!.getJSONArray("time")
+                val temperatures = hourly.getJSONArray("temperature_2m")
+                val codes = hourly.getJSONArray("weather_code")
+                (1 until times.length()).map {
+                    WidgetStorage.Hour(
+                        time = times.getString(it).substringAfter('T'),
+                        temperature = Math.round(temperatures.getDouble(it)).toInt(),
+                        weatherCode = codes.getInt(it),
+                    )
+                }
+            }
+            .getOrDefault(emptyList())
+
+    /** Days after today (index 0); empty if the block is unusable. */
+    private fun nextDays(daily: JSONObject): List<WidgetStorage.Day> =
+        runCatching {
+                val dates = daily.getJSONArray("time")
+                val tmin = daily.getJSONArray("temperature_2m_min")
+                val tmax = daily.getJSONArray("temperature_2m_max")
+                val codes = daily.getJSONArray("weather_code")
+                val rain = daily.getJSONArray("precipitation_probability_max")
+                (1 until dates.length()).map {
+                    WidgetStorage.Day(
+                        date = dates.getString(it),
+                        tmin = Math.round(tmin.getDouble(it)).toInt(),
+                        tmax = Math.round(tmax.getDouble(it)).toInt(),
+                        weatherCode = codes.getInt(it),
+                        rainProbability = rain.optInt(it, 0),
+                    )
+                }
+            }
+            .getOrDefault(emptyList())
 
     /**
      * Stores the snapshot in every instance's Glance state and re-renders it.
@@ -74,7 +117,7 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
     ) {
         val manager = AppWidgetManager.getInstance(context)
         val json = snapshot.toJson()
-        // Every fixed-size variant is refreshed from the same snapshot.
+        // Every widget is refreshed from the same snapshot.
         for ((widget, component) in widgetTargets(context)) {
             manager.getAppWidgetIds(component).forEach { appWidgetId ->
                 GlanceState.updateValue(
@@ -95,9 +138,11 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
                 URL(
                     "https://api.open-meteo.com/v1/forecast" +
                         "?latitude=$latitude&longitude=$longitude" +
-                        "&current=temperature_2m,weather_code" +
-                        "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-                        "&forecast_days=1&timezone=auto",
+                        "&current=temperature_2m,weather_code,apparent_temperature,wind_speed_10m" +
+                        "&hourly=temperature_2m,weather_code" +
+                        "&daily=weather_code,temperature_2m_max,temperature_2m_min," +
+                        "precipitation_probability_max" +
+                        "&forecast_hours=9&forecast_days=6&timezone=auto",
                 )
             val connection = url.openConnection() as HttpURLConnection
             connection.connectTimeout = TIME_OUT_MS
@@ -115,7 +160,7 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
         const val UNIQUE_WORK_NAME = "weather-widget-refresh"
         private const val TIME_OUT_MS = 15_000
 
-        /** The three fixed-size weather widgets paired with their receivers. */
+        /** The weather widgets paired with their receivers. */
         fun widgetTargets(context: Context): List<Pair<GlanceAppWidget, ComponentName>> =
             listOf(
                 WeatherSmallWidget() to ComponentName(context, WeatherSmallReceiver::class.java),
