@@ -10,7 +10,7 @@ on:
 jobs:
   ci:
     runs-on: docker
-    container: node:22-bookworm
+    container: node:26-bookworm
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
