@@ -14,8 +14,8 @@ le détail du chantier Android est dans `docs/android-plan.md`.
 | Lint | `pnpm lint` | ESLint ; `pnpm knip` pour le code et les dépendances inutilisés |
 | Android | `pnpm android:sync`, `pnpm android:run` | build web puis `cap sync android` |
 
-Il n'y a pas de tests automatiques. Vérifier un changement : `pnpm build` et `pnpm lint` sans erreur, puis la page
-dans le navigateur (console sans erreur, mode clair et sombre). Annoncer ce qui a été vu, et ce qui ne l'a pas été.
+Tests : `pnpm test` (Node, `src/**/*.test.ts`) et `./gradlew :app:testDebugUnitTest` dans `android/` ; la CI lance les deux.
+Vérifier un changement : `pnpm build`, `pnpm lint` et `pnpm test` sans erreur, puis la page dans le navigateur (console sans erreur, mode clair et sombre). Annoncer ce qui a été vu, et ce qui ne l'a pas été.
 
 ## Services externes (aucune clé d'API)
 
@@ -49,6 +49,10 @@ l'URL directement, avant de soupçonner le code. La date de l'environnement est 
   Glance 1.2.0 : `SizeMode.Exact` et `LocalSize` pour suivre la taille (`WidgetLayout.kt` répartit la surface) ; les données passent par l'état
   Glance de chaque widget, pas par SharedPreferences (`docs/android-plan.md`, phase 5). Avant de changer d'API Glance,
   lire sa doc à jour (Context7), pas le bytecode.
+- Alertes pluie : `android/app/src/main/java/dev/keyof/weather/alerts/`, appelées par `WeatherWorker` toutes les 15 min
+  environ, app fermée comprise. Les règles (`AlertRules.kt`) sont pures et testées ; l'app web ne fait que partager les
+  réglages (`src/services/weather-alerts.ts`).
+- Les heures affichées sont celles de la ville (`timezone` d'Open-Meteo), jamais celles de l'appareil.
 - Vérifier sur le téléphone de Tarek par `adb` : installer, lancer, captures d'écran (`adb exec-out screencap -p`),
   journaux (`adb logcat`). Le GPS de l'émulateur est peu fiable : choisir une ville à la main.
 - CI : `.forgejo/workflows/build-android.yml` (APK debug, sur PR vers `main` et sur `main`), conteneur

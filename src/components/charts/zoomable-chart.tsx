@@ -1,7 +1,10 @@
 import { useLanguage } from "@/hooks/use-language";
 import type { MessageKey } from "@/i18n";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import { useSharedChartRange } from "@/components/charts/shared-chart-range";
+import {
+  useChartTimezone,
+  useSharedChartRange,
+} from "@/components/charts/shared-chart-range";
 import Highcharts from "highcharts/esm/highstock.js";
 import "highcharts/esm/modules/accessibility.js";
 import { HighchartsReact } from "highcharts-react-official";
@@ -15,6 +18,8 @@ type ZoomableChartProps<T extends Record<string, number> & { time: number }> = {
   color: string;
   label: MessageKey;
 };
+
+const roundTenth = (value: number) => Math.round(value * 10) / 10;
 
 const summarize = <T extends Record<string, number> & { time: number }>(
   data: T[],
@@ -52,6 +57,7 @@ export const ZoomableChart = <
   // plot line (render purity).
   const [mountedAt] = useState(() => Date.now());
   const sharedRangeRef = useSharedChartRange();
+  const timezone = useChartTimezone();
   const defaultMin = mountedAt - 2 * 60 * 60 * 1000;
   const defaultMax = mountedAt + 22 * 60 * 60 * 1000;
   // Latest rangeSelector button index: written by the buttons' click events,
@@ -101,6 +107,8 @@ export const ZoomableChart = <
         style: { fontFamily: "var(--font-sans)" },
         zooming: { type: "x" },
       },
+      // Highcharts defaults to UTC; undefined means the device's zone.
+      time: { timezone },
       title: { text: "" },
       credits: { enabled: false },
       accessibility: {
@@ -269,6 +277,7 @@ export const ZoomableChart = <
     unit,
     locale,
     t,
+    timezone,
     prefersReducedMotion,
     defaultMin,
     defaultMax,
@@ -282,9 +291,9 @@ export const ZoomableChart = <
         <p className="sr-only">
           {t("chart.summary", {
             label,
-            current: Math.round(summary.current),
-            min: Math.round(summary.min),
-            max: Math.round(summary.max),
+            current: roundTenth(summary.current),
+            min: roundTenth(summary.min),
+            max: roundTenth(summary.max),
             unit,
           })}
         </p>

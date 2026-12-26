@@ -199,3 +199,20 @@ Remplacées par un contenu unique, calculé depuis la taille réelle.
   5 jours ; les anciens snapshots se lisent toujours.
 - Un seul widget dans le menu (4×2, redimensionnable) ; les récepteurs petit
   et grand restent, masqués, pour les widgets déjà posés.
+
+## Phase 8 — Alertes en tâche de fond (décembre 2026)
+
+Retour terrain : les alertes de la phase 2 étaient calculées et programmées
+seulement quand l'app était ouverte. Pluies manquées sinon, et fausses alertes
+quand la prévision changeait après la programmation.
+
+- `WeatherWorker` vérifie la prévision à chaque passage (15 min environ), même
+  app fermée et sans widget posé ; données au quart d'heure d'Open-Meteo.
+- `AlertRules.kt` : une seule alerte par épisode de pluie (coupures de moins
+  d'une heure comprises), rien pendant les heures calmes, fin de la pluie
+  annoncée une fois.
+- Réglages dans l'app : sensibilité, délai, types d'alerte, heures calmes. Ils
+  passent par `@capacitor/preferences` (clé `weather-alerts`), comme la ville.
+- `MainActivity` écoute ces préférences : un changement de ville ou de réglage
+  rafraîchit le widget et les alertes tout de suite.
+- Limite : Android peut retarder la tâche en veille (Doze, batterie Samsung).

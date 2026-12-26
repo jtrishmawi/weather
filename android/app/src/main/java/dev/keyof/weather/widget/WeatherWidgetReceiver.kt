@@ -4,15 +4,12 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 
 /**
  * Shared broadcast handling for the three weather-widget receivers: on placement
  * (and framework updates) it kicks off an immediate refresh and keeps the
- * periodic one alive; when the last instance of every variant is removed it
- * cancels the periodic work.
+ * periodic one alive; when the last instance of every variant is removed the
+ * periodic work stops, unless the weather alerts still need it.
  *
  * Resizes need no override: Glance recomposes the widget at its new size
  * ([ResponsiveWeatherWidget] uses SizeMode.Exact).
@@ -26,18 +23,13 @@ abstract class BaseWeatherWidgetReceiver : GlanceAppWidgetReceiver() {
     ) {
         // Glance must compose first; then refresh the data in the background.
         super.onUpdate(context, appWidgetManager, appWidgetIds)
-        WeatherWorker.schedulePeriodic(context)
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            "weather-widget-refresh-now",
-            ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<WeatherWorker>().build(),
-        )
+        WeatherWorker.refreshNow(context)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        // Stop the background refresh once no instance is left (any variant).
-        if (WeatherWorker.noInstancesLeft(context)) WeatherWorker.cancelPeriodic(context)
+        // Stop the background refresh once nothing needs it.
+        WeatherWorker.syncSchedule(context)
     }
 }
 

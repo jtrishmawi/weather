@@ -1,31 +1,21 @@
-// Native bridge for the local weather alerts. The plugin is dynamically
-// imported so the web bundle never ships it (like @capacitor/geolocation),
-// and every call is a no-op off the native platforms.
+// Bridge to the native weather alerts. The app only shares the settings; the
+// Android side (WeatherWorker, about every 15 minutes, app open or not) reads
+// them, checks the forecast and posts the notifications itself.
 //
-// Notifications are scheduled with fixed ids and fully rescheduled from
-// scratch on every weather refetch: cancel our two ids, then schedule what
-// the rules engine currently computes. Anything the app scheduled outside
-// this module is never touched.
+// Plugins are dynamically imported so the web bundle never ships them, and
+// every call is a no-op off the native platforms.
 import { Capacitor } from "@capacitor/core";
-import type { LocalNotificationsPlugin } from "@capacitor/local-notifications";
-import { LOCALES, translate, type MessageKey } from "@/i18n";
-import type { WeatherAlert } from "@/lib/alert-rules";
+import type { AlertSettings } from "@/lib/alert-settings";
 
-const RAIN_NOTIFICATION_ID = 7100;
-const CLEARING_NOTIFICATION_ID = 7101;
-const ALERT_IDS = [RAIN_NOTIFICATION_ID, CLEARING_NOTIFICATION_ID];
+// Read by WeatherAlerts.kt: keep both sides in step.
+const ALERTS_KEY = "weather-alerts";
 
-// Local notifications only exist in the packaged app; the site keeps its
-// current behaviour with no alerts UI.
+// Notifications that older versions scheduled ahead of time from the app.
+const LEGACY_NOTIFICATION_IDS = [7100, 7101];
+
 export const isAlertsSupported = () => Capacitor.isNativePlatform();
 
-const formatClock = (lang: Lang, date: Date) =>
-  new Intl.DateTimeFormat(LOCALES[lang], {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-
-export const ensureNotificationPermission = async (): Promise<boolean> => {
+export const requestNotificationPermission = async (): Promise<boolean> => {
   if (!isAlertsSupported()) return false;
   const { LocalNotifications } = await import("@capacitor/local-notifications");
   const { display } = await LocalNotifications.requestPermissions();
@@ -39,72 +29,23 @@ export const checkNotificationPermission = async (): Promise<boolean> => {
   return display === "granted";
 };
 
-const cancelAlerts = async (native: LocalNotificationsPlugin) => {
-  await native.cancel({
-    notifications: ALERT_IDS.map((id) => ({ id })),
+export const cancelLegacyAlerts = async (): Promise<void> => {
+  if (!isAlertsSupported()) return;
+  const { LocalNotifications } = await import("@capacitor/local-notifications");
+  await LocalNotifications.cancel({
+    notifications: LEGACY_NOTIFICATION_IDS.map((id) => ({ id })),
   });
 };
 
-export const cancelWeatherAlerts = async (): Promise<void> => {
-  if (!isAlertsSupported()) return;
-  const { LocalNotifications } = await import("@capacitor/local-notifications");
-  await cancelAlerts(LocalNotifications);
-};
-
-// Recomputes nothing itself: the caller passes the alerts the rules engine
-// produced for the currently selected city, already localized here with the
-// app language at schedule time.
-export const syncWeatherAlerts = async (
-  alerts: WeatherAlert[],
-  { lang, cityName }: { lang: Lang; cityName: string },
+// The language goes along because the notification texts are native.
+export const syncAlertSettings = async (
+  settings: AlertSettings,
+  lang: Lang,
 ): Promise<void> => {
   if (!isAlertsSupported()) return;
-  const { LocalNotifications } = await import("@capacitor/local-notifications");
-
-  const { display } = await LocalNotifications.checkPermissions();
-  // Permission revoked in system settings since the last sync: drop whatever
-  // is pending instead of scheduling more of it.
-  if (display !== "granted") {
-    await cancelAlerts(LocalNotifications);
-    return;
-  }
-
-  await cancelAlerts(LocalNotifications);
-  if (alerts.length === 0) return;
-
-  const t = (key: MessageKey, params?: Record<string, string | number>) =>
-    translate(lang, key, params);
-  // The plugin rejects past dates; keep a one-minute floor for alerts whose
-  // moment passes between computing and scheduling.
-  const soonest = Date.now() + 60 * 1000;
-
-  const notifications = alerts.flatMap((alert) => {
-    if (alert.kind === "rain") {
-      return [
-        {
-          id: RAIN_NOTIFICATION_ID,
-          title: t("alerts.rain.title"),
-          body: t("alerts.rain.body", {
-            city: cityName,
-            time: formatClock(lang, alert.rainAt),
-            probability: alert.probability,
-          }),
-          schedule: { at: new Date(Math.max(alert.startsAt.getTime(), soonest)) },
-        },
-      ];
-    }
-    return [
-      {
-        id: CLEARING_NOTIFICATION_ID,
-        title: t("alerts.clearing.title"),
-        body: t("alerts.clearing.body", {
-          city: cityName,
-          time: formatClock(lang, alert.clearsAt),
-        }),
-        schedule: { at: new Date(Math.max(alert.clearsAt.getTime(), soonest)) },
-      },
-    ];
+  const { Preferences } = await import("@capacitor/preferences");
+  await Preferences.set({
+    key: ALERTS_KEY,
+    value: JSON.stringify({ ...settings, lang }),
   });
-
-  await LocalNotifications.schedule({ notifications });
 };

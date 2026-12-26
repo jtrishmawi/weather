@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Umbrella, for the status bar: Android only keeps the alpha channel. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2a1,1 0 0,1 1,1v1.05c4.5,0.5 8,4.31 8,8.95h-8v5a3,3 0 0,1 -6,0a1,1 0 0,1 2,0a1,1 0 0,0 2,0v-5H3c0,-4.64 3.5,-8.45 8,-8.95V3a1,1 0 0,1 1,-1z" />
+</vector>

@@ -46,12 +46,12 @@ jobs:
       - name: Build web + sync Capacitor
         run: pnpm android:sync
 
-      - name: Build debug APK
+      - name: Build debug APK + tests Kotlin
         run: |
           cd android
           # gradlew peut arriver sans le bit exécutable (commité depuis Windows)
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --console=plain
+          ./gradlew assembleDebug :app:testDebugUnitTest --no-daemon --console=plain
 
       - name: Upload APK artifact
         # v4+ (protocole Artifacts-v2) est refusé par Forgejo (« not currently

@@ -3,34 +3,46 @@ package dev.keyof.weather.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.util.Log
 import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.state.GlanceState
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import dev.keyof.weather.alerts.WeatherAlerts
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
 /**
- * Refreshes the home-screen widget: reads the city shared by the app, fetches
- * the current conditions from Open-Meteo (same public API as the web app, no
- * key needed) and stores the result in each widget instance's Glance state.
+ * Refreshes the home-screen widget and checks the weather alerts: reads the
+ * city shared by the app, fetches the forecast from Open-Meteo (same public
+ * API as the web app, no key needed), stores it in each widget instance's
+ * Glance state, then hands it to [WeatherAlerts].
  *
- * Scheduled every [PERIOD_MINUTES] while at least one widget instance exists
- * (the receiver cancels it when the last one is removed).
+ * Scheduled every [PERIOD_MINUTES] while a widget is placed or the alerts are
+ * on (see [syncSchedule]).
  */
 class WeatherWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val city = WidgetStorage.readCity(applicationContext) ?: return Result.success()
+        if (!isNeeded(applicationContext)) return Result.success()
         val json = fetchWeather(city.latitude, city.longitude) ?: return Result.retry()
+
+        // Alerts first, and on their own: a widget problem must not silence them.
+        runCatching { WeatherAlerts.check(applicationContext, city, json) }
+            .onFailure { Log.w(UNIQUE_WORK_NAME, "alert check failed", it) }
 
         val current = json.getJSONObject("current")
         val daily = json.getJSONObject("daily")
@@ -139,7 +151,8 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
                     "https://api.open-meteo.com/v1/forecast" +
                         "?latitude=$latitude&longitude=$longitude" +
                         "&current=temperature_2m,weather_code,apparent_temperature,wind_speed_10m" +
-                        "&hourly=temperature_2m,weather_code" +
+                        "&hourly=temperature_2m,weather_code,precipitation_probability" +
+                        WeatherAlerts.QUERY +
                         "&daily=weather_code,temperature_2m_max,temperature_2m_min," +
                         "precipitation_probability_max" +
                         "&forecast_hours=9&forecast_days=6&timezone=auto",
@@ -170,26 +183,57 @@ class WeatherWorker(context: Context, params: WorkerParameters) :
             )
 
         /** True when no instance of any weather-widget variant remains. */
-        fun noInstancesLeft(context: Context): Boolean {
+        private fun noInstancesLeft(context: Context): Boolean {
             val manager = AppWidgetManager.getInstance(context)
             return widgetTargets(context).all { (_, component) ->
                 manager.getAppWidgetIds(component).isEmpty()
             }
         }
 
-        /** Keeps the periodic refresh alive; idempotent (KEEP policy). */
-        fun schedulePeriodic(context: Context) {
+        /** The worker serves the widgets and the alerts: without either, it rests. */
+        private fun isNeeded(context: Context): Boolean =
+            !noInstancesLeft(context) || WeatherAlerts.readSettings(context).enabled
+
+        /** Starts or stops the periodic refresh to match what is in use. */
+        fun syncSchedule(context: Context) {
+            if (isNeeded(context)) schedulePeriodic(context) else cancelPeriodic(context)
+        }
+
+        /** Syncs the schedule and refreshes at once. */
+        @JvmStatic
+        fun refreshNow(context: Context) {
+            syncSchedule(context)
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(
+                    "$UNIQUE_WORK_NAME-now",
+                    ExistingWorkPolicy.REPLACE,
+                    OneTimeWorkRequestBuilder<WeatherWorker>().setConstraints(online).build(),
+                )
+        }
+
+        /** Called when the web app writes [key] in the shared preferences. */
+        @JvmStatic
+        fun onAppDataChanged(context: Context, key: String?) {
+            if (key == WidgetStorage.KEY_CITY || key == WidgetStorage.KEY_ALERTS) refreshNow(context)
+        }
+
+        private val online =
+            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+        /** Idempotent: UPDATE keeps the running schedule and applies the constraints. */
+        private fun schedulePeriodic(context: Context) {
             val request =
                 PeriodicWorkRequestBuilder<WeatherWorker>(PERIOD_MINUTES, TimeUnit.MINUTES)
+                    .setConstraints(online)
                     .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request,
             )
         }
 
-        fun cancelPeriodic(context: Context) {
+        private fun cancelPeriodic(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
         }
     }

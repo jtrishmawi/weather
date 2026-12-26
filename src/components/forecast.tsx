@@ -1,6 +1,6 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLanguage } from "@/hooks/use-language";
-import { formatDate } from "@/lib/dates";
+import { formatClock, formatDay } from "@/lib/dates";
 import { getCardinalDirection } from "@/lib/utils";
 import { getWMOCode, getWMOImageUrl } from "@/lib/wmo-codes";
 import { Sunrise, Sunset, Wind } from "lucide-react";
@@ -19,6 +19,7 @@ type ForecastProps = {
   windSpeed10mMax: Float32Array;
   windGusts10mMax: Float32Array;
   windDirection10mDominant: Float32Array;
+  timezone?: string;
 };
 
 export const Forecast = (data: ForecastProps) => {
@@ -48,15 +49,10 @@ export const Forecast = (data: ForecastProps) => {
     };
   });
 
-  const dateFormat = (date: Date) =>
-    formatDate(date, locale, {
-      month: "short",
-      weekday: "short",
-      day: "2-digit",
-    });
+  // Days and clock times are the city's, not the device's.
+  const dateFormat = (date: Date) => formatDay(date, locale, data.timezone);
 
-  const timeFormat = (date: Date) =>
-    formatDate(date, locale, { hour: "2-digit", minute: "2-digit" });
+  const timeFormat = (date: Date) => formatClock(date, locale, data.timezone);
 
   const { format: numberFormat } = new Intl.NumberFormat(locale, {
     maximumFractionDigits: 0,

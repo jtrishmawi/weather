@@ -5,12 +5,32 @@ import { Temporal } from "temporal-polyfill";
 const toInstant = (date: Date) =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-// Formats in the system time zone, matching what new Date() rendering did.
-export const formatDate = (
+// Formats in the system time zone unless options.timeZone says otherwise.
+const formatDate = (
   date: Date,
   locale: string,
   options: Intl.DateTimeFormatOptions,
 ) => toInstant(date).toLocaleString(locale, options);
+
+// A daily timestamp is the local midnight at the city. Formatting its noon, in
+// the city's zone, keeps the right day label even across a DST change.
+export const formatDay = (
+  midnight: Date,
+  locale: string,
+  timeZone: string | undefined,
+) =>
+  formatDate(new Date(midnight.getTime() + 12 * 60 * 60 * 1000), locale, {
+    month: "short",
+    weekday: "short",
+    day: "2-digit",
+    timeZone,
+  });
+
+export const formatClock = (
+  date: Date,
+  locale: string,
+  timeZone: string | undefined,
+) => formatDate(date, locale, { hour: "2-digit", minute: "2-digit", timeZone });
 
 const RELATIVE_RANGES: Record<string, number> = {
   years: 3600 * 24 * 365,

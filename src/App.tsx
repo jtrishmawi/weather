@@ -1,12 +1,11 @@
-import { AlertsToggle } from "@/components/alerts-toggle";
+import { AlertsSettings } from "@/components/alerts-settings";
 import { CitySwitcher, GeoStatus } from "@/components/city-switcher";
 import { CurrentCard } from "@/components/current-card";
 import { Forecast } from "@/components/forecast";
 import { LanguageToggle } from "@/components/language-toggle";
+import { LazySection } from "@/components/lazy-section";
 import { LoadingScreen, StepInfo } from "@/components/loading-screen";
-import { Map } from "@/components/map";
 import { ModeToggle } from "@/components/mode-toggle";
-import { OverviewChart } from "@/components/overview-chart";
 import { Button } from "@/components/ui/button";
 import { cityLabel, GEO_CITY_ID, useCities } from "@/hooks/use-cities";
 import { useLanguage } from "@/hooks/use-language";
@@ -22,7 +21,18 @@ import {
   isPermissionDenied,
 } from "@/services/geolocation";
 import { syncWidgetCity } from "@/services/widget-bridge";
-import { useEffect, useMemo, useRef } from "react";
+import { lazy, useEffect, useMemo, useRef } from "react";
+
+// Leaflet and Highcharts are by far the heaviest dependencies: load them after
+// the current weather is on screen.
+const Map = lazy(() =>
+  import("@/components/map").then((module) => ({ default: module.Map })),
+);
+const OverviewChart = lazy(() =>
+  import("@/components/overview-chart").then((module) => ({
+    default: module.OverviewChart,
+  })),
+);
 
 export const App = () => {
   const { t, lang } = useLanguage();
@@ -228,7 +238,7 @@ export const App = () => {
           >
             {t("app.reload")}
           </Button>
-          <AlertsToggle weather={weather} cityLabel={currentLabel} />
+          <AlertsSettings />
           <LanguageToggle />
           <ModeToggle />
         </div>
@@ -245,24 +255,28 @@ export const App = () => {
           <CurrentCard weather={weather} airQuality={airQuality} />
         </div>
         <div className="order-3 lg:order-2 h-full">
-          <Map
-            latitude={weather.latitude}
-            longitude={weather.longitude}
-            city={activeCity ? activeCity.name : geoLabel}
-            country={activeCity?.country ?? address?.countryName ?? ""}
-            temperature={weather.current.temperature2m}
-            humidity={weather.current.relativeHumidity2m}
-            weatherCode={weather.current.weatherCode}
-            isDay={weather.current.isDay}
-            windSpeed={weather.current.windSpeed10m}
-            usAqi={airQuality?.current.usAqi}
-          />
+          <LazySection className="aspect-video">
+            <Map
+              latitude={weather.latitude}
+              longitude={weather.longitude}
+              city={activeCity ? activeCity.name : geoLabel}
+              country={activeCity?.country ?? address?.countryName ?? ""}
+              temperature={weather.current.temperature2m}
+              humidity={weather.current.relativeHumidity2m}
+              weatherCode={weather.current.weatherCode}
+              isDay={weather.current.isDay}
+              windSpeed={weather.current.windSpeed10m}
+              usAqi={airQuality?.current.usAqi}
+            />
+          </LazySection>
         </div>
         <div className="order-2 lg:order-3">
-          <OverviewChart {...weather.hourly} />
+          <LazySection className="min-h-96">
+            <OverviewChart {...weather.hourly} timezone={weather.timezone} />
+          </LazySection>
         </div>
         <div className="order-4 lg:order-4 h-full">
-          <Forecast {...weather.daily} />
+          <Forecast {...weather.daily} timezone={weather.timezone} />
         </div>
       </main>
     </div>

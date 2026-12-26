@@ -1,6 +1,7 @@
 package dev.keyof.weather.widget
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,7 +21,14 @@ object WidgetStorage {
 
     /** SharedPreferences file written by @capacitor/preferences (default group). */
     private const val CAPACITOR_FILE = "CapacitorStorage"
-    private const val KEY_CITY = "widget-city"
+    const val KEY_CITY = "widget-city"
+
+    /** Alert settings (JSON), written by src/services/weather-alerts.ts. */
+    const val KEY_ALERTS = "weather-alerts"
+
+    @JvmStatic
+    fun appPreferences(context: Context): SharedPreferences =
+        context.getSharedPreferences(CAPACITOR_FILE, Context.MODE_PRIVATE)
 
     /**
      * Preferences key under which the worker stores the snapshot JSON in the
@@ -149,8 +157,7 @@ object WidgetStorage {
     /** The city the app currently displays, or null when never shared. */
     fun readCity(context: Context): City? {
         val raw =
-            context.getSharedPreferences(CAPACITOR_FILE, Context.MODE_PRIVATE)
-                .getString(KEY_CITY, null)
+            appPreferences(context).getString(KEY_CITY, null)
                 ?: return null
         return runCatching {
                 val json = JSONObject(raw)

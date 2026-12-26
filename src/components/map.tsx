@@ -151,7 +151,11 @@ export const Map = ({
   const [radarUrl, setRadarUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchRadarUrl().then(setRadarUrl);
+    fetchRadarUrl()
+      .then(setRadarUrl)
+      .catch(() => {
+        // Offline or service down: the map simply has no radar layer.
+      });
   }, []);
 
   const { format: numberFormat } = new Intl.NumberFormat(locale, {
@@ -264,9 +268,8 @@ export const Map = ({
           city={city}
         />
         <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          subdomains="abcd"
           maxZoom={19}
         />
         {/* Keyed by locale: Leaflet bakes overlay names into the control at

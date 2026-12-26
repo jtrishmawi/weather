@@ -25,5 +25,7 @@
     }
   },
   "include": ["src"],
+  // Run by node --test (pnpm test), which needs Node types the app must not see.
+  "exclude": ["src/**/*.test.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

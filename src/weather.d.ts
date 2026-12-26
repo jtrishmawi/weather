@@ -65,11 +65,12 @@ type WeatherObject = {
     windSpeed10m: Float32Array<ArrayBufferLike>;
     precipitationProbability: Float32Array<ArrayBufferLike>;
     uvIndex: Float32Array<ArrayBufferLike>;
-    weatherCode: Float32Array<ArrayBufferLike>;
-    cloudCover: Float32Array<ArrayBufferLike>;
   };
   latitude: number;
   longitude: number;
+  // IANA zone of the location ("Asia/Tokyo"). Optional: responses persisted
+  // before this field existed don't have it.
+  timezone?: string;
 };
 
 type AirQualityObject = {

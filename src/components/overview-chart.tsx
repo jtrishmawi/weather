@@ -5,6 +5,7 @@ import { TempChart } from "@/components/charts/temp-chart";
 import { UvChart } from "@/components/charts/uv-chart";
 import { WindChart } from "@/components/charts/wind-chart";
 import {
+  ChartTimezoneContext,
   SharedChartRangeContext,
   type ChartRange,
 } from "@/components/charts/shared-chart-range";
@@ -20,6 +21,7 @@ type OverviewChartProps = {
   windSpeed10m: Float32Array;
   precipitationProbability: Float32Array;
   uvIndex: Float32Array;
+  timezone?: string;
 };
 
 export const OverviewChart = (data: OverviewChartProps) => {
@@ -54,7 +56,8 @@ export const OverviewChart = (data: OverviewChartProps) => {
       });
 
       rainCharts.push({
-        rain: +data.precipitation[index].toFixed(0),
+        // Light rain is a few tenths of a millimetre: rounding hid it.
+        rain: +data.precipitation[index].toFixed(1),
         time: time,
       });
 
@@ -97,55 +100,57 @@ export const OverviewChart = (data: OverviewChartProps) => {
   ]);
 
   return (
-    <SharedChartRangeContext.Provider value={sharedRangeRef}>
-      <div className="@container/current bg-card text-card-foreground border border-border rounded-xl h-full">
-        <Tabs
-          defaultValue="temperature"
-          className="flex flex-col gap-4 h-full @lg/current:px-6 @sm/current:px-4 p-4"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
-            <h2 className="scroll-m-20 pb-2 text-2xl sm:text-3xl font-semibold tracking-tight first:mt-0">
-              {t("overview.title")}
-            </h2>
-            <div className="overflow-x-auto">
-              <TabsList className="w-max">
-                <TabsTrigger value="temperature">
-                  {t("chart.temperature")}
-                </TabsTrigger>
-                <TabsTrigger value="rain">{t("chart.rain")}</TabsTrigger>
-                <TabsTrigger value="humidity">
-                  {t("chart.humidity")}
-                </TabsTrigger>
-                <TabsTrigger value="wind">{t("chart.wind")}</TabsTrigger>
-                <TabsTrigger value="precipProbability">
-                  {t("chart.precipPercent")}
-                </TabsTrigger>
-                <TabsTrigger value="uv">{t("chart.uv")}</TabsTrigger>
-              </TabsList>
+    <ChartTimezoneContext.Provider value={data.timezone}>
+      <SharedChartRangeContext.Provider value={sharedRangeRef}>
+        <div className="@container/current bg-card text-card-foreground border border-border rounded-xl h-full">
+          <Tabs
+            defaultValue="temperature"
+            className="flex flex-col gap-4 h-full @lg/current:px-6 @sm/current:px-4 p-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+              <h2 className="scroll-m-20 pb-2 text-2xl sm:text-3xl font-semibold tracking-tight first:mt-0">
+                {t("overview.title")}
+              </h2>
+              <div className="overflow-x-auto">
+                <TabsList className="w-max">
+                  <TabsTrigger value="temperature">
+                    {t("chart.temperature")}
+                  </TabsTrigger>
+                  <TabsTrigger value="rain">{t("chart.rain")}</TabsTrigger>
+                  <TabsTrigger value="humidity">
+                    {t("chart.humidity")}
+                  </TabsTrigger>
+                  <TabsTrigger value="wind">{t("chart.wind")}</TabsTrigger>
+                  <TabsTrigger value="precipProbability">
+                    {t("chart.precipPercent")}
+                  </TabsTrigger>
+                  <TabsTrigger value="uv">{t("chart.uv")}</TabsTrigger>
+                </TabsList>
+              </div>
             </div>
-          </div>
-          <TabsContent value="temperature" className="flex-1">
-            <TempChart tempCharts={tempCharts} />
-          </TabsContent>
-          <TabsContent value="rain" className="flex-1">
-            <RainChart rainCharts={rainCharts} />
-          </TabsContent>
-          <TabsContent value="humidity" className="flex-1">
-            <HumidityChart humidityCharts={humidityCharts} />
-          </TabsContent>
-          <TabsContent value="wind" className="flex-1">
-            <WindChart windCharts={windCharts} />
-          </TabsContent>
-          <TabsContent value="precipProbability" className="flex-1">
-            <PrecipProbabilityChart
-              precipProbabilityCharts={precipProbabilityCharts}
-            />
-          </TabsContent>
-          <TabsContent value="uv" className="flex-1">
-            <UvChart uvCharts={uvCharts} />
-          </TabsContent>
-        </Tabs>
-      </div>
-    </SharedChartRangeContext.Provider>
+            <TabsContent value="temperature" className="flex-1">
+              <TempChart tempCharts={tempCharts} />
+            </TabsContent>
+            <TabsContent value="rain" className="flex-1">
+              <RainChart rainCharts={rainCharts} />
+            </TabsContent>
+            <TabsContent value="humidity" className="flex-1">
+              <HumidityChart humidityCharts={humidityCharts} />
+            </TabsContent>
+            <TabsContent value="wind" className="flex-1">
+              <WindChart windCharts={windCharts} />
+            </TabsContent>
+            <TabsContent value="precipProbability" className="flex-1">
+              <PrecipProbabilityChart
+                precipProbabilityCharts={precipProbabilityCharts}
+              />
+            </TabsContent>
+            <TabsContent value="uv" className="flex-1">
+              <UvChart uvCharts={uvCharts} />
+            </TabsContent>
+          </Tabs>
+        </div>
+      </SharedChartRangeContext.Provider>
+    </ChartTimezoneContext.Provider>
   );
 };

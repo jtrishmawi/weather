@@ -19,3 +19,10 @@ export const SharedChartRangeContext = createContext<SharedChartRange | null>(
 );
 
 export const useSharedChartRange = () => useContext(SharedChartRangeContext);
+
+// IANA zone of the displayed city, for the time axis of every chart.
+export const ChartTimezoneContext = createContext<string | undefined>(
+  undefined,
+);
+
+export const useChartTimezone = () => useContext(ChartTimezoneContext);
