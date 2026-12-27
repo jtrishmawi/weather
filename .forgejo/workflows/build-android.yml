@@ -38,7 +38,7 @@ jobs:
     # Convention de tag : le commit du repo qui a produit l'image.
     container: git.lab.keyof.dev/tarek/weather-android-ci:b004892
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
