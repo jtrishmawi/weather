@@ -7,7 +7,7 @@
 #
 # Build depuis la racine du repo :
 #   docker build -f ci/android-ci.Dockerfile -t git.keyof.dev/tarek/weather-android-ci .
-FROM node:24-bookworm
+FROM node:26-bookworm
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl unzip \
